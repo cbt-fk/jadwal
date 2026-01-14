@@ -1,0 +1,2976 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jadwal Ujian Lab CBT</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.1/jspdf.plugin.autotable.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * { font-family: 'Plus Jakarta Sans', sans-serif; }
+        .gradient-header { background: linear-gradient(135deg, #0f172a 0%, #1e40af 50%, #0ea5e9 100%); }
+        .glass-card { background: rgba(255,255,255,0.95); backdrop-filter: blur(10px); }
+        .card-hover { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        .card-hover:hover { transform: translateY(-4px); box-shadow: 0 20px 40px rgba(0,0,0,0.12); }
+        .pulse-live { animation: pulse-live 2s infinite; }
+        @keyframes pulse-live {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.4); }
+            50% { box-shadow: 0 0 0 10px rgba(34, 197, 94, 0); }
+        }
+        .fade-in { animation: fadeIn 0.3s ease-out; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .tab-active { background: linear-gradient(135deg, #3b82f6, #1d4ed8); color: white; }
+        .scrollbar-thin::-webkit-scrollbar { width: 6px; }
+        .scrollbar-thin::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 10px; }
+        .scrollbar-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .scrollbar-thin::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen">
+    <!-- Header -->
+    <header class="gradient-header text-white shadow-2xl relative overflow-hidden">
+        <div class="absolute inset-0 opacity-10">
+            <div class="absolute top-10 left-10 w-32 h-32 bg-white rounded-full blur-3xl"></div>
+            <div class="absolute bottom-10 right-20 w-40 h-40 bg-cyan-300 rounded-full blur-3xl"></div>
+        </div>
+        <div class="container mx-auto px-4 py-6 relative z-10">
+            <div class="flex flex-col lg:flex-row items-center justify-between gap-4">
+                <div class="flex items-center gap-4">
+                    <div class="bg-white/20 p-3 rounded-2xl backdrop-blur-sm">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-2xl md:text-3xl font-extrabold tracking-tight">Lab CBT Scheduler</h1>
+                        <p class="text-blue-200 text-sm">Sistem Manajemen Jadwal Ujian Berbasis Komputer</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center justify-center gap-3">
+                    <div class="bg-white/10 backdrop-blur-sm px-4 py-2 rounded-xl text-center hidden md:block">
+                        <p class="text-xs text-blue-200">Hari Ini</p>
+                        <p id="currentDate" class="font-semibold text-sm"></p>
+                    </div>
+                    <div class="bg-white/10 backdrop-blur-sm px-4 py-2 rounded-xl text-center hidden md:block">
+                        <p class="text-xs text-blue-200">Waktu</p>
+                        <p id="currentTime" class="font-semibold text-sm"></p>
+                    </div>
+                    <button onclick="refreshStatus()" class="bg-white/20 hover:bg-white/30 backdrop-blur-sm text-white px-3 py-2.5 rounded-xl font-semibold transition flex items-center gap-2" title="Refresh Status">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                        </svg>
+                        <span class="hidden sm:inline">Refresh</span>
+                    </button>
+                    <button onclick="syncWithCloud()" id="syncBtn" class="bg-cyan-500 hover:bg-cyan-600 backdrop-blur-sm text-white px-3 py-2.5 rounded-xl font-semibold transition flex items-center gap-2 shadow-lg shadow-cyan-900/30" title="Sync dengan Google Drive">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" id="syncIcon" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10" />
+                        </svg>
+                        <span class="hidden sm:inline">Sync</span>
+                    </button>
+                    <button onclick="openRoomModal()" class="bg-white/20 hover:bg-white/30 backdrop-blur-sm text-white px-4 py-2.5 rounded-xl font-semibold transition flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                        </svg>
+                        <span class="hidden sm:inline">Ruangan</span>
+                    </button>
+                    <button onclick="openImportModal()" class="bg-emerald-500 hover:bg-emerald-600 text-white px-4 py-2.5 rounded-xl font-semibold transition flex items-center gap-2 shadow-lg shadow-emerald-900/30">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                        </svg>
+                        <span class="hidden sm:inline">Import</span>
+                    </button>
+                    <button onclick="openExportModal()" class="bg-rose-500 hover:bg-rose-600 text-white px-4 py-2.5 rounded-xl font-semibold transition flex items-center gap-2 shadow-lg shadow-rose-900/30">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        <span class="hidden sm:inline">Export PDF</span>
+                    </button>
+                    <button onclick="openModal()" class="bg-white text-blue-700 px-5 py-2.5 rounded-xl font-bold hover:bg-blue-50 transition flex items-center gap-2 shadow-lg shadow-blue-900/30">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                        </svg>
+                        Tambah Jadwal
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Stats Cards -->
+    <div class="container mx-auto px-4 -mt-6 relative z-20">
+        <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 md:gap-4">
+            <div class="glass-card rounded-2xl p-4 shadow-xl border border-white/50 card-hover">
+                <div class="flex items-center gap-3">
+                    <div class="bg-gradient-to-br from-blue-500 to-blue-600 p-2.5 rounded-xl text-white">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                        </svg>
+                    </div>
+                    <div>
+                        <p class="text-slate-500 text-xs font-medium">Total Jadwal</p>
+                        <p id="totalSchedule" class="text-2xl font-bold text-slate-800">0</p>
+                    </div>
+                </div>
+            </div>
+            <div class="glass-card rounded-2xl p-4 shadow-xl border border-white/50 card-hover">
+                <div class="flex items-center gap-3">
+                    <div class="bg-gradient-to-br from-amber-500 to-orange-500 p-2.5 rounded-xl text-white">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <p class="text-slate-500 text-xs font-medium">Akan Datang</p>
+                        <p id="upcomingSchedule" class="text-2xl font-bold text-amber-600">0</p>
+                    </div>
+                </div>
+            </div>
+            <div class="glass-card rounded-2xl p-4 shadow-xl border border-white/50 card-hover">
+                <div class="flex items-center gap-3">
+                    <div class="bg-gradient-to-br from-green-500 to-emerald-600 p-2.5 rounded-xl text-white pulse-live">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <p class="text-slate-500 text-xs font-medium">Berlangsung</p>
+                        <p id="ongoingSchedule" class="text-2xl font-bold text-green-600">0</p>
+                    </div>
+                </div>
+            </div>
+            <div class="glass-card rounded-2xl p-4 shadow-xl border border-white/50 card-hover">
+                <div class="flex items-center gap-3">
+                    <div class="bg-gradient-to-br from-slate-400 to-slate-500 p-2.5 rounded-xl text-white">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <p class="text-slate-500 text-xs font-medium">Selesai</p>
+                        <p id="completedSchedule" class="text-2xl font-bold text-slate-600">0</p>
+                    </div>
+                </div>
+            </div>
+            <div class="glass-card rounded-2xl p-4 shadow-xl border border-white/50 card-hover col-span-2 lg:col-span-1">
+                <div class="flex items-center gap-3">
+                    <div class="bg-gradient-to-br from-purple-500 to-violet-600 p-2.5 rounded-xl text-white">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                        </svg>
+                    </div>
+                    <div>
+                        <p class="text-slate-500 text-xs font-medium">Lab Tersedia</p>
+                        <p id="totalRooms" class="text-2xl font-bold text-purple-600">0</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filter & View Toggle -->
+    <div class="container mx-auto px-4 mt-6">
+        <div class="glass-card rounded-2xl shadow-xl p-4 border border-white/50">
+            <div class="flex flex-col lg:flex-row gap-4">
+                <div class="flex-1">
+                    <div class="relative">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 absolute left-4 top-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                        <input type="text" id="searchInput" placeholder="Cari mata kuliah, jurusan, ruangan, atau pengawas..." class="w-full pl-12 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition">
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-3">
+                    <select id="filterSemester" class="px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer">
+                        <option value="">Semua Semester</option>
+                        <option value="Ganjil">📘 Ganjil</option>
+                        <option value="Genap">📗 Genap</option>
+                    </select>
+                    <select id="filterAcademicYear" class="px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer">
+                        <option value="">Semua TA</option>
+                    </select>
+                    <select id="filterStatus" class="px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer">
+                        <option value="">Semua Status</option>
+                        <option value="upcoming">⏳ Akan Datang</option>
+                        <option value="ongoing">🟢 Berlangsung</option>
+                        <option value="completed">✓ Selesai</option>
+                    </select>
+                    <select id="filterRoom" class="px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer">
+                        <option value="">Semua Ruangan</option>
+                    </select>
+                    <select id="filterDate" class="px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer">
+                        <option value="">Semua Tanggal</option>
+                        <option value="today">Hari Ini</option>
+                        <option value="tomorrow">Besok</option>
+                        <option value="week">Minggu Ini</option>
+                    </select>
+                    <button onclick="openDeleteAllModal()" id="deleteAllBtn" class="px-4 py-3 bg-red-500 hover:bg-red-600 text-white rounded-xl font-semibold transition flex items-center gap-2 shadow-lg shadow-red-500/30 hidden">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                        </svg>
+                        <span class="hidden sm:inline">Hapus Semua</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Schedule List -->
+    <div class="container mx-auto px-4 py-6">
+        <div id="scheduleList" class="grid gap-4">
+            <!-- Schedule items will be rendered here -->
+        </div>
+        <div id="emptyState" class="hidden text-center py-20">
+            <div class="bg-slate-200 w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-6">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+            </div>
+            <h3 class="text-2xl font-bold text-slate-600 mb-2">Belum Ada Jadwal</h3>
+            <p class="text-slate-400 mb-6">Klik tombol "Tambah Jadwal" untuk membuat jadwal ujian baru</p>
+            <button onclick="openModal()" class="bg-blue-600 text-white px-6 py-3 rounded-xl font-semibold hover:bg-blue-700 transition inline-flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                </svg>
+                Tambah Jadwal Pertama
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal Form Jadwal -->
+    <div id="modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-hidden fade-in">
+            <div class="bg-gradient-to-r from-blue-600 to-blue-700 p-6">
+                <div class="flex items-center justify-between">
+                    <h2 id="modalTitle" class="text-xl font-bold text-white flex items-center gap-3">
+                        <div class="bg-white/20 p-2 rounded-lg">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                            </svg>
+                        </div>
+                        Tambah Jadwal Ujian
+                    </h2>
+                    <button onclick="closeModal()" class="text-white/80 hover:text-white hover:bg-white/20 p-2 rounded-lg transition">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            <form id="scheduleForm" class="p-6 space-y-4 overflow-y-auto max-h-[60vh] scrollbar-thin">
+                <input type="hidden" id="scheduleId">
+                <!-- Semester dan Tahun Ajaran -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-2">Semester *</label>
+                        <select id="semester" required class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer">
+                            <option value="">Pilih Semester</option>
+                            <option value="Ganjil">📘 Semester Ganjil</option>
+                            <option value="Genap">📗 Semester Genap</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-2">Tahun Ajaran *</label>
+                        <select id="academicYear" required class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer">
+                            <option value="">Pilih Tahun Ajaran</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-2">Mata Kuliah / Blok / Ujian *</label>
+                    <input type="text" id="subject" required class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Contoh: Blok Kardiovaskular, UAS Farmakologi">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-2">Jurusan / Unit *</label>
+                        <input type="text" id="className" required class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Kedokteran, Farmasi, Keperawatan">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-2">Jumlah Peserta</label>
+                        <input type="number" id="participants" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none" placeholder="36">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-2">Ruangan Lab *</label>
+                    <select id="room" required class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer">
+                        <option value="">Pilih Ruangan</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-2">Tanggal Ujian * <span class="text-slate-400 font-normal">(dd/mm/yyyy)</span></label>
+                    <div class="relative">
+                        <input type="text" id="date" required class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Contoh: 25/01/2025" maxlength="10">
+                        <button type="button" onclick="openDatePicker()" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-blue-500 transition">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                            </svg>
+                        </button>
+                        <input type="date" id="datePickerHidden" class="absolute opacity-0 w-0 h-0" onchange="setDateFromPicker(this.value)">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-2">Waktu Mulai * <span class="text-slate-400 font-normal">(HH:MM)</span></label>
+                        <div class="relative">
+                            <input type="text" id="startTime" required class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Contoh: 08:00" maxlength="5">
+                            <div class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-2">Waktu Selesai * <span class="text-slate-400 font-normal">(HH:MM)</span></label>
+                        <div class="relative">
+                            <input type="text" id="endTime" required class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Contoh: 10:00" maxlength="5">
+                            <div class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-2">Pengawas Ujian</label>
+                    <input type="text" id="supervisor" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Nama pengawas">
+                </div>
+                <!-- Status Edit Section - Only visible in edit mode -->
+                <div id="statusEditSection" class="hidden">
+                    <label class="block text-sm font-semibold text-slate-700 mb-2">Status Jadwal</label>
+                    <div class="space-y-2">
+                        <select id="statusOverride" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer">
+                            <option value="auto">🔄 Otomatis (berdasarkan waktu)</option>
+                            <option value="upcoming">⏳ Akan Datang</option>
+                            <option value="ongoing">🟢 Sedang Berlangsung</option>
+                            <option value="completed">✓ Selesai</option>
+                        </select>
+                        <p id="statusHint" class="text-xs text-slate-500 flex items-center gap-1">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            <span>Status otomatis: <strong id="autoStatusPreview">-</strong></span>
+                        </p>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-2">Catatan</label>
+                    <textarea id="notes" rows="2" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none resize-none" placeholder="Catatan tambahan..."></textarea>
+                </div>
+                <div class="flex gap-3 pt-4">
+                    <button type="button" onclick="closeModal()" class="flex-1 px-4 py-3 border-2 border-slate-200 text-slate-600 rounded-xl hover:bg-slate-50 transition font-semibold">Batal</button>
+                    <button type="submit" class="flex-1 px-4 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-xl hover:from-blue-700 hover:to-blue-800 transition font-semibold shadow-lg shadow-blue-500/30">Simpan Jadwal</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Kelola Ruangan -->
+    <div id="roomModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col fade-in">
+            <div class="bg-gradient-to-r from-purple-600 to-violet-700 p-6">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-xl font-bold text-white flex items-center gap-3">
+                        <div class="bg-white/20 p-2 rounded-lg">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                            </svg>
+                        </div>
+                        Kelola Ruangan Lab
+                    </h2>
+                    <button onclick="closeRoomModal()" class="text-white/80 hover:text-white hover:bg-white/20 p-2 rounded-lg transition">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Form Tambah Ruangan -->
+            <div class="p-6 border-b border-slate-100 bg-slate-50">
+                <form id="roomForm" class="flex flex-col md:flex-row gap-3">
+                    <input type="hidden" id="roomId">
+                    <div class="flex-1">
+                        <input type="text" id="roomName" required class="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none" placeholder="Nama Ruangan (contoh: Lab CBT 4)">
+                    </div>
+                    <div class="w-full md:w-36">
+                        <input type="number" id="roomCapacity" class="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none" placeholder="Kapasitas">
+                    </div>
+                    <div class="flex gap-2">
+                        <button type="submit" id="roomSubmitBtn" class="px-5 py-3 bg-gradient-to-r from-purple-600 to-violet-600 text-white rounded-xl hover:from-purple-700 hover:to-violet-700 transition font-semibold flex items-center gap-2 shadow-lg shadow-purple-500/30">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                            </svg>
+                            Tambah
+                        </button>
+                        <button type="button" id="roomCancelBtn" onclick="cancelEditRoom()" class="hidden px-4 py-3 border-2 border-slate-300 text-slate-600 rounded-xl hover:bg-slate-100 transition font-semibold">
+                            Batal
+                        </button>
+                    </div>
+                </form>
+            </div>
+            
+            <!-- Daftar Ruangan -->
+            <div class="flex-1 overflow-y-auto p-6 scrollbar-thin">
+                <div id="roomList" class="space-y-3">
+                    <!-- Room items -->
+                </div>
+                <div id="emptyRoomState" class="hidden text-center py-12">
+                    <div class="bg-slate-200 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                        </svg>
+                    </div>
+                    <h3 class="text-lg font-bold text-slate-500 mb-1">Belum Ada Ruangan</h3>
+                    <p class="text-slate-400">Tambahkan ruangan lab menggunakan form di atas</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div id="deleteModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-sm p-8 text-center fade-in">
+            <div class="w-20 h-20 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-6">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+            </div>
+            <h3 class="text-2xl font-bold text-slate-800 mb-2">Hapus Jadwal?</h3>
+            <p class="text-slate-500 mb-8">Data jadwal yang dihapus tidak dapat dikembalikan lagi</p>
+            <div class="flex gap-3">
+                <button onclick="closeDeleteModal()" class="flex-1 px-4 py-3 border-2 border-slate-200 text-slate-600 rounded-xl hover:bg-slate-50 transition font-semibold">Batal</button>
+                <button onclick="confirmDelete()" class="flex-1 px-4 py-3 bg-gradient-to-r from-red-500 to-red-600 text-white rounded-xl hover:from-red-600 hover:to-red-700 transition font-semibold shadow-lg shadow-red-500/30">Hapus</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete Room Modal -->
+    <div id="deleteRoomModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-sm p-8 text-center fade-in">
+            <div class="w-20 h-20 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-6">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+            </div>
+            <h3 class="text-2xl font-bold text-slate-800 mb-2">Hapus Ruangan?</h3>
+            <p id="deleteRoomWarning" class="text-slate-500 mb-8">Data ruangan yang dihapus tidak dapat dikembalikan</p>
+            <div class="flex gap-3">
+                <button onclick="closeDeleteRoomModal()" class="flex-1 px-4 py-3 border-2 border-slate-200 text-slate-600 rounded-xl hover:bg-slate-50 transition font-semibold">Batal</button>
+                <button onclick="confirmDeleteRoom()" class="flex-1 px-4 py-3 bg-gradient-to-r from-red-500 to-red-600 text-white rounded-xl hover:from-red-600 hover:to-red-700 transition font-semibold shadow-lg shadow-red-500/30">Hapus</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete All Schedules Modal -->
+    <div id="deleteAllModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-md p-8 text-center fade-in">
+            <div class="w-24 h-24 bg-gradient-to-br from-red-100 to-orange-100 rounded-full flex items-center justify-center mx-auto mb-6">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+            </div>
+            <h3 class="text-2xl font-bold text-slate-800 mb-2">Hapus Semua Jadwal?</h3>
+            <p class="text-slate-500 mb-4">Anda akan menghapus <span id="deleteAllCount" class="font-bold text-red-600">0</span> jadwal ujian.</p>
+            <div class="bg-red-50 border border-red-200 rounded-xl p-4 mb-6">
+                <p class="text-red-700 text-sm font-medium">⚠️ Tindakan ini tidak dapat dibatalkan! Semua data jadwal akan dihapus permanen.</p>
+            </div>
+            <div class="mb-6">
+                <label class="block text-sm font-semibold text-slate-700 mb-2">Ketik "HAPUS" untuk konfirmasi:</label>
+                <input type="text" id="deleteAllConfirmInput" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-red-500 outline-none text-center font-bold text-lg" placeholder="Ketik HAPUS">
+            </div>
+            <div class="flex gap-3">
+                <button onclick="closeDeleteAllModal()" class="flex-1 px-4 py-3 border-2 border-slate-200 text-slate-600 rounded-xl hover:bg-slate-50 transition font-semibold">Batal</button>
+                <button onclick="confirmDeleteAll()" id="confirmDeleteAllBtn" class="flex-1 px-4 py-3 bg-gradient-to-r from-red-500 to-red-600 text-white rounded-xl hover:from-red-600 hover:to-red-700 transition font-semibold shadow-lg shadow-red-500/30 disabled:opacity-50 disabled:cursor-not-allowed" disabled>Hapus Semua</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Import Excel Modal -->
+    <div id="importModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-xl max-h-[90vh] overflow-hidden flex flex-col fade-in">
+            <div class="bg-gradient-to-r from-emerald-600 to-teal-600 p-6">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-xl font-bold text-white flex items-center gap-3">
+                        <div class="bg-white/20 p-2 rounded-lg">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                            </svg>
+                        </div>
+                        Import Jadwal dari Excel
+                    </h2>
+                    <button onclick="closeImportModal()" class="text-white/80 hover:text-white hover:bg-white/20 p-2 rounded-lg transition">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="p-6 overflow-y-auto scrollbar-thin">
+                <!-- Download Template -->
+                <div class="bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200 rounded-2xl p-5 mb-6">
+                    <div class="flex items-start gap-4">
+                        <div class="bg-emerald-500 p-3 rounded-xl text-white shrink-0">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                            </svg>
+                        </div>
+                        <div class="flex-1">
+                            <h4 class="font-bold text-slate-800 mb-1">Download Template Excel</h4>
+                            <p class="text-slate-600 text-sm mb-3">Gunakan template ini untuk mengisi data jadwal ujian dengan format yang benar.</p>
+                            <button onclick="downloadTemplate()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg font-semibold text-sm transition flex items-center gap-2">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                                </svg>
+                                Download Template
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Upload Area -->
+                <div class="mb-6">
+                    <label class="block text-sm font-semibold text-slate-700 mb-3">Upload File Excel</label>
+                    <div id="dropZone" class="border-2 border-dashed border-slate-300 rounded-2xl p-8 text-center hover:border-emerald-500 hover:bg-emerald-50/50 transition cursor-pointer" onclick="document.getElementById('excelFile').click()">
+                        <input type="file" id="excelFile" accept=".xlsx,.xls" class="hidden" onchange="handleFileSelect(event)">
+                        <div class="bg-slate-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                            </svg>
+                        </div>
+                        <p class="text-slate-600 font-medium mb-1">Klik atau drag file Excel ke sini</p>
+                        <p class="text-slate-400 text-sm">Format: .xlsx atau .xls</p>
+                    </div>
+                </div>
+                
+                <!-- File Info -->
+                <div id="fileInfo" class="hidden mb-6">
+                    <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 flex items-center gap-4">
+                        <div class="bg-blue-500 p-2 rounded-lg text-white">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                            </svg>
+                        </div>
+                        <div class="flex-1">
+                            <p id="fileName" class="font-semibold text-slate-800"></p>
+                            <p id="fileSize" class="text-sm text-slate-500"></p>
+                        </div>
+                        <button onclick="clearFile()" class="text-slate-400 hover:text-red-500 transition">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Preview -->
+                <div id="previewSection" class="hidden mb-6">
+                    <div class="flex items-center justify-between mb-3">
+                        <h4 class="font-bold text-slate-800">Preview Data (<span id="previewCount">0</span> jadwal)</h4>
+                        <span class="text-sm text-slate-500">Menampilkan 5 data pertama</span>
+                    </div>
+                    <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                        <table class="w-full text-sm">
+                            <thead class="bg-slate-50">
+                                <tr>
+                                    <th class="px-3 py-2 text-left font-semibold text-slate-600">Semester</th>
+                                    <th class="px-3 py-2 text-left font-semibold text-slate-600">TA</th>
+                                    <th class="px-3 py-2 text-left font-semibold text-slate-600">Mata Kuliah</th>
+                                    <th class="px-3 py-2 text-left font-semibold text-slate-600">Jurusan</th>
+                                    <th class="px-3 py-2 text-left font-semibold text-slate-600">Ruangan</th>
+                                    <th class="px-3 py-2 text-left font-semibold text-slate-600">Tanggal</th>
+                                    <th class="px-3 py-2 text-left font-semibold text-slate-600">Waktu</th>
+                                    <th class="px-3 py-2 text-left font-semibold text-slate-600">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="previewBody" class="divide-y divide-slate-100">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <!-- Action Buttons -->
+                <div class="flex gap-3">
+                    <button type="button" onclick="closeImportModal()" class="flex-1 px-4 py-3 border-2 border-slate-200 text-slate-600 rounded-xl hover:bg-slate-50 transition font-semibold">Batal</button>
+                    <button type="button" id="importBtn" onclick="importData()" disabled class="flex-1 px-4 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-xl hover:from-emerald-700 hover:to-teal-700 transition font-semibold shadow-lg shadow-emerald-500/30 disabled:opacity-50 disabled:cursor-not-allowed">
+                        <span class="flex items-center justify-center gap-2">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                            </svg>
+                            Import Jadwal
+                        </span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Export PDF Modal -->
+    <div id="exportModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-hidden flex flex-col fade-in">
+            <div class="bg-gradient-to-r from-rose-600 to-pink-600 p-6">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-xl font-bold text-white flex items-center gap-3">
+                        <div class="bg-white/20 p-2 rounded-lg">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                            </svg>
+                        </div>
+                        Export Laporan PDF
+                    </h2>
+                    <button onclick="closeExportModal()" class="text-white/80 hover:text-white hover:bg-white/20 p-2 rounded-lg transition">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="p-6 overflow-y-auto scrollbar-thin">
+                <!-- Report Title -->
+                <div class="mb-5">
+                    <label class="block text-sm font-semibold text-slate-700 mb-2">Judul Laporan</label>
+                    <input type="text" id="reportTitle" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-rose-500 outline-none" value="Laporan Jadwal Ujian Lab CBT" placeholder="Masukkan judul laporan">
+                </div>
+
+                <!-- Filter Options -->
+                <div class="mb-5">
+                    <label class="block text-sm font-semibold text-slate-700 mb-3">Filter Data</label>
+                    <div class="space-y-3">
+                        <label class="flex items-center gap-3 p-3 bg-slate-50 rounded-xl cursor-pointer hover:bg-slate-100 transition">
+                            <input type="radio" name="exportFilter" value="all" checked class="w-5 h-5 text-rose-500 focus:ring-rose-500">
+                            <div>
+                                <p class="font-semibold text-slate-800">Semua Jadwal</p>
+                                <p class="text-sm text-slate-500">Export seluruh jadwal yang tersimpan</p>
+                            </div>
+                        </label>
+                        <label class="flex items-center gap-3 p-3 bg-slate-50 rounded-xl cursor-pointer hover:bg-slate-100 transition">
+                            <input type="radio" name="exportFilter" value="upcoming" class="w-5 h-5 text-rose-500 focus:ring-rose-500">
+                            <div>
+                                <p class="font-semibold text-slate-800">Akan Datang</p>
+                                <p class="text-sm text-slate-500">Hanya jadwal yang belum dimulai</p>
+                            </div>
+                        </label>
+                        <label class="flex items-center gap-3 p-3 bg-slate-50 rounded-xl cursor-pointer hover:bg-slate-100 transition">
+                            <input type="radio" name="exportFilter" value="ongoing" class="w-5 h-5 text-rose-500 focus:ring-rose-500">
+                            <div>
+                                <p class="font-semibold text-slate-800">Sedang Berlangsung</p>
+                                <p class="text-sm text-slate-500">Hanya jadwal yang sedang berjalan</p>
+                            </div>
+                        </label>
+                        <label class="flex items-center gap-3 p-3 bg-slate-50 rounded-xl cursor-pointer hover:bg-slate-100 transition">
+                            <input type="radio" name="exportFilter" value="completed" class="w-5 h-5 text-rose-500 focus:ring-rose-500">
+                            <div>
+                                <p class="font-semibold text-slate-800">Selesai</p>
+                                <p class="text-sm text-slate-500">Hanya jadwal yang sudah selesai</p>
+                            </div>
+                        </label>
+                        <label class="flex items-center gap-3 p-3 bg-slate-50 rounded-xl cursor-pointer hover:bg-slate-100 transition">
+                            <input type="radio" name="exportFilter" value="dateRange" class="w-5 h-5 text-rose-500 focus:ring-rose-500">
+                            <div>
+                                <p class="font-semibold text-slate-800">Range Tanggal</p>
+                                <p class="text-sm text-slate-500">Pilih rentang tanggal tertentu</p>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Date Range (shown when dateRange selected) -->
+                <div id="dateRangeSection" class="mb-5 hidden">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-2">Dari Tanggal</label>
+                            <input type="date" id="exportDateFrom" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-rose-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-700 mb-2">Sampai Tanggal</label>
+                            <input type="date" id="exportDateTo" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-rose-500 outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Semester & Academic Year Filter -->
+                <div class="grid grid-cols-2 gap-4 mb-5">
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-2">Semester</label>
+                        <select id="exportSemester" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-rose-500 outline-none cursor-pointer">
+                            <option value="">Semua Semester</option>
+                            <option value="Ganjil">📘 Ganjil</option>
+                            <option value="Genap">📗 Genap</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 mb-2">Tahun Ajaran</label>
+                        <select id="exportAcademicYear" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-rose-500 outline-none cursor-pointer">
+                            <option value="">Semua TA</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Room Filter -->
+                <div class="mb-5">
+                    <label class="block text-sm font-semibold text-slate-700 mb-2">Filter Ruangan</label>
+                    <select id="exportRoom" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-rose-500 outline-none cursor-pointer">
+                        <option value="">Semua Ruangan</option>
+                    </select>
+                </div>
+
+                <!-- Preview Count -->
+                <div class="bg-rose-50 border border-rose-200 rounded-xl p-4 mb-5">
+                    <div class="flex items-center gap-3">
+                        <div class="bg-rose-500 p-2 rounded-lg text-white">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                            </svg>
+                        </div>
+                        <div>
+                            <p class="font-semibold text-slate-800">Data yang akan di-export:</p>
+                            <p class="text-rose-600 font-bold text-lg"><span id="exportCount">0</span> jadwal</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="flex gap-3">
+                    <button type="button" onclick="closeExportModal()" class="flex-1 px-4 py-3 border-2 border-slate-200 text-slate-600 rounded-xl hover:bg-slate-50 transition font-semibold">Batal</button>
+                    <button type="button" onclick="exportPDF()" id="exportPdfBtn" class="flex-1 px-4 py-3 bg-gradient-to-r from-rose-600 to-pink-600 text-white rounded-xl hover:from-rose-700 hover:to-pink-700 transition font-semibold shadow-lg shadow-rose-500/30 disabled:opacity-50 disabled:cursor-not-allowed">
+                        <span class="flex items-center justify-center gap-2">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                            </svg>
+                            Download PDF
+                        </span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-6 right-6 transform translate-y-20 opacity-0 transition-all duration-500 z-50">
+        <div id="toastContent" class="bg-green-500 text-white px-6 py-4 rounded-2xl shadow-2xl flex items-center gap-3">
+            <div id="toastIcon" class="bg-white/20 p-2 rounded-lg">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                </svg>
+            </div>
+            <span id="toastMessage" class="font-semibold">Berhasil!</span>
+        </div>
+    </div>
+
+    <script>
+        // ================== CLOUD DATABASE CONFIGURATION ==================
+        // Ganti URL di bawah dengan Web App URL dari Google Apps Script Anda
+        // Lihat README.md untuk panduan lengkap cara setup
+        const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw29s2kWn3F_w7JMcs4OAAt4xS_qbXSDZd7ORxlb9J7i64g4lYtHsSF8Vl7qv5RVwMCHA/exec'; // Paste your Google Apps Script Web App URL here
+        const USE_CLOUD = true; // Set true jika ingin menggunakan Google Drive sebagai database
+        
+        let isSyncing = false;
+        
+        // Data initialization
+        let schedules = JSON.parse(localStorage.getItem('cbtSchedules')) || [];
+        let rooms = JSON.parse(localStorage.getItem('cbtRooms')) || [
+            { id: 1, name: 'Lab CBT 1', capacity: 40 },
+            { id: 2, name: 'Lab CBT 2', capacity: 40 },
+            { id: 3, name: 'Lab CBT 3', capacity: 36 }
+        ];
+        
+        let deleteId = null;
+        let deleteRoomId = null;
+        
+        // ================== CLOUD SYNC FUNCTIONS ==================
+        
+        // Check if cloud is configured
+        function isCloudConfigured() {
+            return USE_CLOUD && SCRIPT_URL && SCRIPT_URL.length > 0;
+        }
+        
+        // Show sync status indicator
+        function setSyncStatus(syncing) {
+            isSyncing = syncing;
+            const syncBtn = document.getElementById('syncBtn');
+            const syncIcon = document.getElementById('syncIcon');
+            
+            if (syncing) {
+                syncBtn.classList.add('animate-pulse');
+                syncIcon.classList.add('animate-spin');
+            } else {
+                syncBtn.classList.remove('animate-pulse');
+                syncIcon.classList.remove('animate-spin');
+            }
+        }
+        
+        // Fetch data from Google Apps Script
+        async function fetchFromCloud(action) {
+            if (!isCloudConfigured()) return null;
+            
+            try {
+                const response = await fetch(`${SCRIPT_URL}?action=${action}`);
+                const result = await response.json();
+                return result;
+            } catch (error) {
+                console.error('Cloud fetch error:', error);
+                return null;
+            }
+        }
+        
+        // Post data to Google Apps Script
+        // Menggunakan GET dengan parameter data untuk menghindari masalah CORS
+        async function postToCloud(data) {
+            if (!isCloudConfigured()) return null;
+            
+            try {
+                // Encode data sebagai parameter URL
+                const encodedData = encodeURIComponent(JSON.stringify(data));
+                const url = `${SCRIPT_URL}?data=${encodedData}`;
+                
+                const response = await fetch(url, {
+                    method: 'GET',
+                    redirect: 'follow'
+                });
+                
+                const result = await response.json();
+                console.log('Cloud response:', result);
+                return result;
+            } catch (error) {
+                console.error('Cloud post error:', error);
+                
+                // Fallback: coba dengan mode no-cors (data mungkin tetap terkirim)
+                try {
+                    const encodedData = encodeURIComponent(JSON.stringify(data));
+                    const url = `${SCRIPT_URL}?data=${encodedData}`;
+                    await fetch(url, { mode: 'no-cors' });
+                    console.log('Fallback request sent');
+                    return { success: true };
+                } catch (fallbackError) {
+                    console.error('Fallback also failed:', fallbackError);
+                    return null;
+                }
+            }
+        }
+        
+        // Sync with Google Drive
+        async function syncWithCloud() {
+            if (!isCloudConfigured()) {
+                showToast('Cloud belum dikonfigurasi! Lihat README.md', 'red');
+                return;
+            }
+            
+            if (isSyncing) {
+                showToast('Sedang sinkronisasi...', 'red');
+                return;
+            }
+            
+            setSyncStatus(true);
+            showToast('Menyinkronkan data...');
+            
+            try {
+                // Fetch latest data from cloud
+                console.log('Fetching data from cloud...');
+                const result = await fetchFromCloud('getAllData');
+                console.log('Fetch result:', result);
+                
+                if (result && result.success && result.data) {
+                    // Check if cloud has data
+                    const cloudHasData = (result.data.schedules && result.data.schedules.length > 0) || 
+                                        (result.data.rooms && result.data.rooms.length > 0);
+                    
+                    if (cloudHasData) {
+                        // Update local data with cloud data
+                        if (result.data.schedules) {
+                            schedules = result.data.schedules;
+                            localStorage.setItem('cbtSchedules', JSON.stringify(schedules));
+                        }
+                        if (result.data.rooms) {
+                            rooms = result.data.rooms;
+                            localStorage.setItem('cbtRooms', JSON.stringify(rooms));
+                        }
+                        
+                        // Refresh UI
+                        renderRooms();
+                        renderSchedules();
+                        populateFilterAcademicYear();
+                        updateDeleteAllButton();
+                        
+                        showToast(`Data berhasil diambil dari cloud! (${schedules.length} jadwal, ${rooms.length} ruangan)`);
+                    } else {
+                        // Cloud is empty, push local data
+                        console.log('Cloud is empty, pushing local data...');
+                        const pushResult = await pushToCloud();
+                        console.log('Push result:', pushResult);
+                        
+                        if (pushResult && pushResult.success) {
+                            showToast(`Data lokal berhasil di-upload ke cloud! (${schedules.length} jadwal, ${rooms.length} ruangan)`);
+                        } else {
+                            showToast('Data lokal di-upload ke cloud');
+                        }
+                    }
+                } else {
+                    // Fetch failed or no data, push local data to cloud
+                    console.log('Fetch failed or empty, pushing local data...');
+                    const pushResult = await pushToCloud();
+                    console.log('Push result:', pushResult);
+                    
+                    if (pushResult && pushResult.success) {
+                        showToast(`Data lokal berhasil di-upload! (${schedules.length} jadwal, ${rooms.length} ruangan)`);
+                    } else {
+                        showToast('Mencoba upload data lokal ke cloud...', 'red');
+                    }
+                }
+            } catch (error) {
+                console.error('Sync error:', error);
+                showToast('Gagal sinkronisasi. Cek koneksi & konfigurasi.', 'red');
+            } finally {
+                setSyncStatus(false);
+            }
+        }
+        
+        // Push all local data to cloud
+        async function pushToCloud() {
+            if (!isCloudConfigured()) return null;
+            
+            console.log('Pushing to cloud:', { schedules: schedules.length, rooms: rooms.length });
+            
+            const result = await postToCloud({
+                action: 'syncAll',
+                schedules: schedules,
+                rooms: rooms
+            });
+            
+            console.log('Push to cloud result:', result);
+            return result;
+        }
+        
+        // Cloud CRUD operations
+        async function cloudAddSchedule(schedule) {
+            if (!isCloudConfigured()) return;
+            await postToCloud({ action: 'addSchedule', schedule });
+        }
+        
+        async function cloudUpdateSchedule(schedule) {
+            if (!isCloudConfigured()) return;
+            await postToCloud({ action: 'updateSchedule', schedule });
+        }
+        
+        async function cloudDeleteSchedule(id) {
+            if (!isCloudConfigured()) return;
+            await postToCloud({ action: 'deleteSchedule', id });
+        }
+        
+        async function cloudDeleteAllSchedules() {
+            if (!isCloudConfigured()) return;
+            await postToCloud({ action: 'deleteAllSchedules' });
+        }
+        
+        async function cloudImportSchedules(schedulesData) {
+            if (!isCloudConfigured()) return;
+            await postToCloud({ action: 'importSchedules', schedules: schedulesData });
+        }
+        
+        async function cloudAddRoom(room) {
+            if (!isCloudConfigured()) return;
+            await postToCloud({ action: 'addRoom', room });
+        }
+        
+        async function cloudUpdateRoom(room) {
+            if (!isCloudConfigured()) return;
+            await postToCloud({ action: 'updateRoom', room });
+        }
+        
+        async function cloudDeleteRoom(id) {
+            if (!isCloudConfigured()) return;
+            await postToCloud({ action: 'deleteRoom', id });
+        }
+        
+        // Auto-sync on page load if cloud is configured
+        async function initCloudSync() {
+            if (isCloudConfigured()) {
+                console.log('Cloud mode enabled. Syncing...');
+                await syncWithCloud();
+            } else {
+                console.log('Offline mode. Using localStorage.');
+            }
+        }
+
+        // ================== DATE FORMAT FUNCTIONS (dd/mm/yyyy) ==================
+        
+        // Convert dd/mm/yyyy to yyyy-mm-dd (for storage)
+        function parseDateDMY(dateStr) {
+            if (!dateStr) return '';
+            const parts = dateStr.split('/');
+            if (parts.length === 3) {
+                const day = parts[0].padStart(2, '0');
+                const month = parts[1].padStart(2, '0');
+                const year = parts[2];
+                return `${year}-${month}-${day}`;
+            }
+            return dateStr;
+        }
+        
+        // Convert yyyy-mm-dd to dd/mm/yyyy (for display in form)
+        function formatDateDMY(dateStr) {
+            if (!dateStr) return '';
+            const parts = dateStr.split('-');
+            if (parts.length === 3) {
+                return `${parts[2]}/${parts[1]}/${parts[0]}`;
+            }
+            return dateStr;
+        }
+        
+        // Validate date format dd/mm/yyyy
+        function isValidDateDMY(dateStr) {
+            if (!dateStr) return false;
+            const regex = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
+            const match = dateStr.match(regex);
+            if (!match) return false;
+            
+            const day = parseInt(match[1], 10);
+            const month = parseInt(match[2], 10);
+            const year = parseInt(match[3], 10);
+            
+            if (month < 1 || month > 12) return false;
+            if (day < 1 || day > 31) return false;
+            
+            // Check valid days per month
+            const daysInMonth = new Date(year, month, 0).getDate();
+            if (day > daysInMonth) return false;
+            
+            return true;
+        }
+        
+        // Auto-format input as user types (add slashes)
+        function formatDateInput(input) {
+            let value = input.value.replace(/\D/g, ''); // Remove non-digits
+            if (value.length >= 2) {
+                value = value.slice(0, 2) + '/' + value.slice(2);
+            }
+            if (value.length >= 5) {
+                value = value.slice(0, 5) + '/' + value.slice(5);
+            }
+            input.value = value.slice(0, 10); // Max 10 characters (dd/mm/yyyy)
+        }
+        
+        // Open hidden date picker
+        function openDatePicker() {
+            const hiddenPicker = document.getElementById('datePickerHidden');
+            const currentVal = document.getElementById('date').value;
+            if (isValidDateDMY(currentVal)) {
+                hiddenPicker.value = parseDateDMY(currentVal);
+            }
+            hiddenPicker.showPicker();
+        }
+        
+        // Set date from native picker
+        function setDateFromPicker(value) {
+            if (value) {
+                document.getElementById('date').value = formatDateDMY(value);
+            }
+        }
+        
+        // ================== TIME FORMAT FUNCTIONS (24h HH:MM) ==================
+        
+        // Validate time format HH:MM (24 hour)
+        function isValidTime24(timeStr) {
+            if (!timeStr) return false;
+            const regex = /^([01]?[0-9]|2[0-3]):([0-5][0-9])$/;
+            return regex.test(timeStr);
+        }
+        
+        // Auto-format time input as user types (add colon)
+        function formatTimeInput(input) {
+            let value = input.value.replace(/\D/g, ''); // Remove non-digits
+            
+            // Limit to 4 digits max
+            value = value.slice(0, 4);
+            
+            // Add colon after 2 digits
+            if (value.length >= 2) {
+                value = value.slice(0, 2) + ':' + value.slice(2);
+            }
+            
+            input.value = value;
+        }
+        
+        // Format time to ensure HH:MM format
+        function formatTime24(timeStr) {
+            if (!timeStr) return '';
+            const parts = timeStr.split(':');
+            if (parts.length >= 2) {
+                const hours = String(parts[0]).padStart(2, '0');
+                const mins = String(parts[1]).padStart(2, '0');
+                return `${hours}:${mins}`;
+            }
+            return timeStr;
+        }
+
+        // ================== ACADEMIC YEAR FUNCTIONS ==================
+        
+        // Generate list of academic years (5 years back, current, 5 years ahead)
+        function generateAcademicYears() {
+            const currentYear = new Date().getFullYear();
+            const years = [];
+            
+            // Generate 5 years back to 5 years ahead
+            for (let i = -3; i <= 5; i++) {
+                const startYear = currentYear + i;
+                const endYear = startYear + 1;
+                years.push(`${startYear}/${endYear}`);
+            }
+            
+            return years;
+        }
+        
+        // Populate academic year dropdown
+        function populateAcademicYears() {
+            const select = document.getElementById('academicYear');
+            const currentValue = select.value;
+            const years = generateAcademicYears();
+            
+            // Keep the first option
+            select.innerHTML = '<option value="">Pilih Tahun Ajaran</option>';
+            
+            // Get current academic year (if month >= July, use current year, else use previous year)
+            const now = new Date();
+            const currentMonth = now.getMonth(); // 0-11
+            const currentYear = now.getFullYear();
+            const defaultYear = currentMonth >= 6 ? `${currentYear}/${currentYear + 1}` : `${currentYear - 1}/${currentYear}`;
+            
+            years.forEach(year => {
+                const isDefault = year === defaultYear;
+                select.innerHTML += `<option value="${year}" ${currentValue === year ? 'selected' : ''}>${year}${isDefault ? ' (Aktif)' : ''}</option>`;
+            });
+        }
+
+        // Initialize input event listeners
+        function initInputListeners() {
+            const dateInput = document.getElementById('date');
+            if (dateInput) {
+                dateInput.addEventListener('input', function() {
+                    formatDateInput(this);
+                });
+                dateInput.addEventListener('blur', function() {
+                    if (this.value && !isValidDateDMY(this.value)) {
+                        showToast('Format tanggal tidak valid! Gunakan dd/mm/yyyy', 'red');
+                    }
+                });
+            }
+            
+            // Time input listeners for 24h format
+            const startTimeInput = document.getElementById('startTime');
+            const endTimeInput = document.getElementById('endTime');
+            
+            if (startTimeInput) {
+                startTimeInput.addEventListener('input', function() {
+                    formatTimeInput(this);
+                });
+                startTimeInput.addEventListener('blur', function() {
+                    if (this.value) {
+                        this.value = formatTime24(this.value);
+                        if (!isValidTime24(this.value)) {
+                            showToast('Format waktu mulai tidak valid! Gunakan HH:MM (00:00 - 23:59)', 'red');
+                        }
+                    }
+                });
+            }
+            
+            if (endTimeInput) {
+                endTimeInput.addEventListener('input', function() {
+                    formatTimeInput(this);
+                });
+                endTimeInput.addEventListener('blur', function() {
+                    if (this.value) {
+                        this.value = formatTime24(this.value);
+                        if (!isValidTime24(this.value)) {
+                            showToast('Format waktu selesai tidak valid! Gunakan HH:MM (00:00 - 23:59)', 'red');
+                        }
+                    }
+                });
+            }
+        }
+        
+        // Call init on page load
+        initInputListeners();
+
+        // Update date & time
+        function updateDateTime() {
+            const now = new Date();
+            document.getElementById('currentDate').textContent = now.toLocaleDateString('id-ID', {
+                weekday: 'long', day: 'numeric', month: 'short', year: 'numeric'
+            });
+            document.getElementById('currentTime').textContent = now.toLocaleTimeString('id-ID', {
+                hour: '2-digit', minute: '2-digit', second: '2-digit'
+            });
+        }
+        updateDateTime();
+        setInterval(updateDateTime, 1000);
+        
+        // Manual refresh function
+        function refreshStatus() {
+            renderSchedules();
+            showToast('Status jadwal diperbarui!');
+        }
+
+        // Get status based on date/time (automatic calculation)
+        function getAutoStatus(date, startTime, endTime) {
+            // Validate inputs
+            if (!date || !startTime || !endTime) {
+                console.warn('getAutoStatus: Missing required parameters', { date, startTime, endTime });
+                return 'upcoming';
+            }
+            
+            const now = new Date();
+            
+            // Parse date parts (yyyy-mm-dd format in storage)
+            let dateParts = date.split('-');
+            
+            // Handle if date is still in dd/mm/yyyy format (fallback)
+            if (dateParts.length !== 3 || dateParts[0].length !== 4) {
+                // Try parsing as dd/mm/yyyy
+                const altParts = date.split('/');
+                if (altParts.length === 3) {
+                    dateParts = [altParts[2], altParts[1], altParts[0]];
+                } else {
+                    console.warn('getAutoStatus: Invalid date format', date);
+                    return 'upcoming';
+                }
+            }
+            
+            const year = parseInt(dateParts[0], 10);
+            const month = parseInt(dateParts[1], 10) - 1; // Month is 0-indexed
+            const day = parseInt(dateParts[2], 10);
+            
+            // Validate parsed date values
+            if (isNaN(year) || isNaN(month) || isNaN(day)) {
+                console.warn('getAutoStatus: Failed to parse date', { year, month, day, date });
+                return 'upcoming';
+            }
+            
+            // Parse start time - handle various formats
+            let startHour = 0, startMin = 0;
+            if (typeof startTime === 'string' && startTime.includes(':')) {
+                const startParts = startTime.split(':');
+                startHour = parseInt(startParts[0], 10) || 0;
+                startMin = parseInt(startParts[1], 10) || 0;
+            } else if (typeof startTime === 'number') {
+                // Excel time format (fraction of day)
+                const totalMinutes = Math.round(startTime * 24 * 60);
+                startHour = Math.floor(totalMinutes / 60);
+                startMin = totalMinutes % 60;
+            }
+            
+            // Parse end time - handle various formats
+            let endHour = 0, endMin = 0;
+            if (typeof endTime === 'string' && endTime.includes(':')) {
+                const endParts = endTime.split(':');
+                endHour = parseInt(endParts[0], 10) || 0;
+                endMin = parseInt(endParts[1], 10) || 0;
+            } else if (typeof endTime === 'number') {
+                // Excel time format (fraction of day)
+                const totalMinutes = Math.round(endTime * 24 * 60);
+                endHour = Math.floor(totalMinutes / 60);
+                endMin = totalMinutes % 60;
+            }
+            
+            // Create Date objects with local timezone
+            const start = new Date(year, month, day, startHour, startMin, 0);
+            const end = new Date(year, month, day, endHour, endMin, 59);
+            
+            // Debug log for troubleshooting
+            // console.log('Status check:', { now: now.toISOString(), start: start.toISOString(), end: end.toISOString() });
+            
+            // Compare timestamps for accurate status
+            const nowTime = now.getTime();
+            const startTime_ms = start.getTime();
+            const endTime_ms = end.getTime();
+            
+            if (nowTime < startTime_ms) return 'upcoming';
+            if (nowTime >= startTime_ms && nowTime <= endTime_ms) return 'ongoing';
+            return 'completed';
+        }
+
+        // Get status - checks for manual override first, then auto-calculate
+        function getStatus(date, startTime, endTime, statusOverride = null) {
+            // If status is manually set (not 'auto' or null), use the override
+            if (statusOverride && statusOverride !== 'auto') {
+                return statusOverride;
+            }
+            // Otherwise calculate automatically
+            return getAutoStatus(date, startTime, endTime);
+        }
+
+        // Get status text in Indonesian
+        function getStatusTextIndo(status) {
+            const texts = {
+                upcoming: 'Akan Datang',
+                ongoing: 'Sedang Berlangsung',
+                completed: 'Selesai'
+            };
+            return texts[status] || status;
+        }
+
+        // Status badge HTML
+        function getStatusBadge(status, isManual = false) {
+            const manualIcon = isManual ? `<svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" title="Status diatur manual">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+            </svg>` : '';
+            
+            const badges = {
+                upcoming: `<span class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-100 text-amber-700 rounded-full text-xs font-semibold" title="${isManual ? 'Status diatur manual' : 'Status otomatis'}">
+                    <span class="w-2 h-2 bg-amber-500 rounded-full"></span>Akan Datang${isManual ? manualIcon : ''}
+                </span>`,
+                ongoing: `<span class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-green-100 text-green-700 rounded-full text-xs font-semibold" title="${isManual ? 'Status diatur manual' : 'Status otomatis'}">
+                    <span class="w-2 h-2 bg-green-500 rounded-full ${isManual ? '' : 'animate-pulse'}"></span>Berlangsung${isManual ? manualIcon : ''}
+                </span>`,
+                completed: `<span class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 text-slate-600 rounded-full text-xs font-semibold" title="${isManual ? 'Status diatur manual' : 'Status otomatis'}">
+                    <span class="w-2 h-2 bg-slate-400 rounded-full"></span>Selesai${isManual ? manualIcon : ''}
+                </span>`
+            };
+            return badges[status];
+        }
+
+        // Format date
+        function formatDate(dateStr) {
+            return new Date(dateStr).toLocaleDateString('id-ID', {
+                weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+            });
+        }
+
+        // Format short date
+        function formatShortDate(dateStr) {
+            return new Date(dateStr).toLocaleDateString('id-ID', {
+                day: 'numeric', month: 'short', year: 'numeric'
+            });
+        }
+
+        // Update room dropdowns - selalu sinkron dengan data rooms terbaru
+        function updateRoomDropdowns() {
+            const roomSelect = document.getElementById('room');
+            const filterRoom = document.getElementById('filterRoom');
+            
+            // Simpan nilai yang sedang dipilih
+            const currentVal = roomSelect.value;
+            
+            // Rebuild dropdown ruangan di form jadwal
+            roomSelect.innerHTML = '<option value="">Pilih Ruangan</option>';
+            rooms.forEach(r => {
+                const selected = r.name === currentVal ? 'selected' : '';
+                roomSelect.innerHTML += `<option value="${r.name}" ${selected}>${r.name}${r.capacity ? ` (${r.capacity} peserta)` : ''}</option>`;
+            });
+            
+            // Jika nilai sebelumnya tidak ada di rooms (ruangan dihapus), reset ke kosong
+            if (currentVal && !rooms.find(r => r.name === currentVal)) {
+                roomSelect.value = '';
+            }
+            
+            // Rebuild dropdown filter ruangan
+            const filterVal = filterRoom.value;
+            filterRoom.innerHTML = '<option value="">Semua Ruangan</option>';
+            rooms.forEach(r => {
+                const selected = r.name === filterVal ? 'selected' : '';
+                filterRoom.innerHTML += `<option value="${r.name}" ${selected}>${r.name}</option>`;
+            });
+            
+            // Jika filter ruangan tidak ada lagi, reset
+            if (filterVal && !rooms.find(r => r.name === filterVal)) {
+                filterRoom.value = '';
+                renderSchedules();
+            }
+        }
+
+        // Render rooms
+        function renderRooms() {
+            const container = document.getElementById('roomList');
+            const emptyState = document.getElementById('emptyRoomState');
+            
+            if (rooms.length === 0) {
+                container.innerHTML = '';
+                emptyState.classList.remove('hidden');
+            } else {
+                emptyState.classList.add('hidden');
+                container.innerHTML = rooms.map(r => {
+                    const scheduleCount = schedules.filter(s => s.room === r.name).length;
+                    return `
+                        <div class="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:shadow-lg transition card-hover">
+                            <div class="flex items-center gap-4">
+                                <div class="bg-gradient-to-br from-purple-500 to-violet-600 p-3 rounded-xl text-white">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                                    </svg>
+                                </div>
+                                <div>
+                                    <h4 class="font-bold text-slate-800 text-lg">${r.name}</h4>
+                                    <div class="flex flex-wrap items-center gap-3 text-sm text-slate-500 mt-1">
+                                        ${r.capacity ? `<span class="flex items-center gap-1">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197m13.5-9a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z" />
+                                            </svg>
+                                            ${r.capacity} siswa
+                                        </span>` : ''}
+                                        <span class="flex items-center gap-1 ${scheduleCount > 0 ? 'text-blue-600 font-medium' : ''}">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                            </svg>
+                                            ${scheduleCount} jadwal
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <button onclick="editRoom(${r.id})" class="p-2.5 text-blue-600 hover:bg-blue-50 rounded-xl transition" title="Edit">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                    </svg>
+                                </button>
+                                <button onclick="deleteRoom(${r.id})" class="p-2.5 text-red-500 hover:bg-red-50 rounded-xl transition" title="Hapus">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+            
+            document.getElementById('totalRooms').textContent = rooms.length;
+            updateRoomDropdowns();
+        }
+
+        // Populate filter academic year dropdown
+        function populateFilterAcademicYear() {
+            const select = document.getElementById('filterAcademicYear');
+            const currentValue = select.value;
+            
+            // Get unique academic years from schedules
+            const yearsFromSchedules = [...new Set(schedules.map(s => s.academicYear).filter(y => y))];
+            
+            // Also add generated years
+            const generatedYears = generateAcademicYears();
+            const allYears = [...new Set([...yearsFromSchedules, ...generatedYears])].sort().reverse();
+            
+            select.innerHTML = '<option value="">Semua TA</option>';
+            allYears.forEach(year => {
+                select.innerHTML += `<option value="${year}" ${currentValue === year ? 'selected' : ''}>${year}</option>`;
+            });
+        }
+
+        // Render schedules
+        function renderSchedules() {
+            const search = document.getElementById('searchInput').value.toLowerCase();
+            const semesterFilter = document.getElementById('filterSemester').value;
+            const academicYearFilter = document.getElementById('filterAcademicYear').value;
+            const statusFilter = document.getElementById('filterStatus').value;
+            const roomFilter = document.getElementById('filterRoom').value;
+            const dateFilter = document.getElementById('filterDate').value;
+            
+            const today = new Date();
+            today.setHours(0,0,0,0);
+            const tomorrow = new Date(today);
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            const weekEnd = new Date(today);
+            weekEnd.setDate(weekEnd.getDate() + 7);
+
+            let filtered = schedules.filter(s => {
+                const matchSearch = s.subject.toLowerCase().includes(search) ||
+                                  s.className.toLowerCase().includes(search) ||
+                                  (s.supervisor && s.supervisor.toLowerCase().includes(search)) ||
+                                  s.room.toLowerCase().includes(search) ||
+                                  (s.semester && s.semester.toLowerCase().includes(search)) ||
+                                  (s.academicYear && s.academicYear.includes(search));
+                
+                const status = getStatus(s.date, s.startTime, s.endTime, s.statusOverride);
+                const matchStatus = !statusFilter || status === statusFilter;
+                const matchRoom = !roomFilter || s.room === roomFilter;
+                const matchSemester = !semesterFilter || s.semester === semesterFilter;
+                const matchAcademicYear = !academicYearFilter || s.academicYear === academicYearFilter;
+                
+                let matchDate = true;
+                const scheduleDate = new Date(s.date);
+                scheduleDate.setHours(0,0,0,0);
+                
+                if (dateFilter === 'today') {
+                    matchDate = scheduleDate.getTime() === today.getTime();
+                } else if (dateFilter === 'tomorrow') {
+                    matchDate = scheduleDate.getTime() === tomorrow.getTime();
+                } else if (dateFilter === 'week') {
+                    matchDate = scheduleDate >= today && scheduleDate <= weekEnd;
+                }
+                
+                return matchSearch && matchStatus && matchRoom && matchDate && matchSemester && matchAcademicYear;
+            });
+
+            filtered.sort((a, b) => {
+                const dateA = new Date(`${a.date}T${a.startTime}`);
+                const dateB = new Date(`${b.date}T${b.startTime}`);
+                return dateA - dateB;
+            });
+
+            const container = document.getElementById('scheduleList');
+            const emptyState = document.getElementById('emptyState');
+
+            if (filtered.length === 0) {
+                container.innerHTML = '';
+                emptyState.classList.remove('hidden');
+            } else {
+                emptyState.classList.add('hidden');
+                container.innerHTML = filtered.map(s => {
+                    const status = getStatus(s.date, s.startTime, s.endTime, s.statusOverride);
+                    const isManualStatus = s.statusOverride && s.statusOverride !== 'auto';
+                    const borderColors = {
+                        upcoming: 'border-l-amber-500',
+                        ongoing: 'border-l-green-500',
+                        completed: 'border-l-slate-400'
+                    };
+                    const bgColors = {
+                        ongoing: 'bg-green-50/50'
+                    };
+
+                    return `
+                        <div class="glass-card rounded-2xl shadow-lg p-5 card-hover border-l-4 ${borderColors[status]} ${bgColors[status] || ''} fade-in">
+                            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                                <div class="flex-1">
+                                    <div class="flex items-start gap-4 mb-4">
+                                        <div class="bg-gradient-to-br from-blue-500 to-blue-600 p-3 rounded-xl text-white shrink-0">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                            </svg>
+                                        </div>
+                                        <div>
+                                            <h3 class="text-xl font-bold text-slate-800">${s.subject}</h3>
+                                            <p class="text-slate-500 font-medium">📚 ${s.className}</p>
+                                            ${s.semester || s.academicYear ? `
+                                            <p class="text-xs text-blue-600 font-medium mt-1">
+                                                ${s.semester ? `📘 Semester ${s.semester}` : ''}${s.semester && s.academicYear ? ' • ' : ''}${s.academicYear ? `📅 TA ${s.academicYear}` : ''}
+                                            </p>` : ''}
+                                        </div>
+                                    </div>
+                                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
+                                        <div class="flex items-center gap-2 text-slate-600 bg-slate-50 px-3 py-2 rounded-lg">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                            </svg>
+                                            <span class="font-medium">${formatShortDate(s.date)}</span>
+                                        </div>
+                                        <div class="flex items-center gap-2 text-slate-600 bg-slate-50 px-3 py-2 rounded-lg">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                            </svg>
+                                            <span class="font-medium">${s.startTime} - ${s.endTime}</span>
+                                        </div>
+                                        <div class="flex items-center gap-2 text-slate-600 bg-slate-50 px-3 py-2 rounded-lg">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                                            </svg>
+                                            <span class="font-medium">${s.room}</span>
+                                        </div>
+                                        <div class="flex items-center gap-2 text-slate-600 bg-slate-50 px-3 py-2 rounded-lg">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+                                            </svg>
+                                            <span class="font-medium">${s.participants || '-'} peserta</span>
+                                        </div>
+                                    </div>
+                                    ${s.supervisor ? `
+                                    <div class="mt-3 flex items-center gap-2 text-sm text-slate-600">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                                        </svg>
+                                        <span><strong>Pengawas:</strong> ${s.supervisor}</span>
+                                    </div>` : ''}
+                                    ${s.notes ? `
+                                    <div class="mt-2">
+                                        <span class="inline-block bg-blue-50 text-blue-700 text-sm px-3 py-1.5 rounded-lg font-medium">
+                                            📝 ${s.notes}
+                                        </span>
+                                    </div>` : ''}
+                                </div>
+                                <div class="flex items-center gap-3 lg:flex-col lg:items-end">
+                                    ${getStatusBadge(status, isManualStatus)}
+                                    <div class="flex items-center gap-1">
+                                        <button onclick="editSchedule(${s.id})" class="p-2.5 text-blue-600 hover:bg-blue-50 rounded-xl transition" title="Edit">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                            </svg>
+                                        </button>
+                                        <button onclick="deleteSchedule(${s.id})" class="p-2.5 text-red-500 hover:bg-red-50 rounded-xl transition" title="Hapus">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                            </svg>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+            updateStats();
+        }
+
+        // Update stats
+        function updateStats() {
+            document.getElementById('totalSchedule').textContent = schedules.length;
+            
+            let upcoming = 0, ongoing = 0, completed = 0;
+            
+            schedules.forEach(s => {
+                const status = getStatus(s.date, s.startTime, s.endTime, s.statusOverride);
+                if (status === 'upcoming') upcoming++;
+                else if (status === 'ongoing') ongoing++;
+                else if (status === 'completed') completed++;
+            });
+            
+            document.getElementById('upcomingSchedule').textContent = upcoming;
+            document.getElementById('ongoingSchedule').textContent = ongoing;
+            document.getElementById('completedSchedule').textContent = completed;
+            
+            // Debug log
+            // console.log('Stats updated:', { total: schedules.length, upcoming, ongoing, completed });
+        }
+
+        // Storage functions
+        function saveSchedules() { 
+            localStorage.setItem('cbtSchedules', JSON.stringify(schedules)); 
+        }
+        function saveRooms() { 
+            localStorage.setItem('cbtRooms', JSON.stringify(rooms)); 
+        }
+
+        // Modal functions
+        function openModal() {
+            document.getElementById('modal').classList.remove('hidden');
+            document.getElementById('modal').classList.add('flex');
+            document.getElementById('modalTitle').innerHTML = `
+                <div class="bg-white/20 p-2 rounded-lg">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                    </svg>
+                </div>
+                Tambah Jadwal Ujian
+            `;
+            document.getElementById('scheduleForm').reset();
+            document.getElementById('scheduleId').value = '';
+            // Hide status edit section for new schedule (status will be auto-calculated)
+            document.getElementById('statusEditSection').classList.add('hidden');
+            document.getElementById('statusOverride').value = 'auto';
+            updateRoomDropdowns();
+            populateAcademicYears();
+            
+            // Set default semester based on current month
+            const currentMonth = new Date().getMonth();
+            // Semester Ganjil: Agustus - Januari (month 7-0), Semester Genap: Februari - Juli (month 1-6)
+            const defaultSemester = (currentMonth >= 7 || currentMonth <= 0) ? 'Ganjil' : 'Genap';
+            document.getElementById('semester').value = defaultSemester;
+            
+            // Set default academic year
+            const currentYear = new Date().getFullYear();
+            const defaultYear = currentMonth >= 6 ? `${currentYear}/${currentYear + 1}` : `${currentYear - 1}/${currentYear}`;
+            document.getElementById('academicYear').value = defaultYear;
+        }
+
+        function closeModal() {
+            document.getElementById('modal').classList.add('hidden');
+            document.getElementById('modal').classList.remove('flex');
+        }
+
+        function openRoomModal() {
+            document.getElementById('roomModal').classList.remove('hidden');
+            document.getElementById('roomModal').classList.add('flex');
+            renderRooms();
+            cancelEditRoom();
+        }
+
+        function closeRoomModal() {
+            document.getElementById('roomModal').classList.add('hidden');
+            document.getElementById('roomModal').classList.remove('flex');
+            // Pastikan dropdown di form jadwal selalu terupdate setelah kelola ruangan
+            updateRoomDropdowns();
+        }
+
+        // Edit functions
+        function editSchedule(id) {
+            const s = schedules.find(x => x.id === id);
+            if (s) {
+                openModal();
+                document.getElementById('modalTitle').innerHTML = `
+                    <div class="bg-white/20 p-2 rounded-lg">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                        </svg>
+                    </div>
+                    Edit Jadwal Ujian
+                `;
+                document.getElementById('scheduleId').value = s.id;
+                document.getElementById('semester').value = s.semester || '';
+                document.getElementById('academicYear').value = s.academicYear || '';
+                document.getElementById('subject').value = s.subject;
+                document.getElementById('className').value = s.className;
+                document.getElementById('room').value = s.room;
+                document.getElementById('date').value = formatDateDMY(s.date); // Convert to dd/mm/yyyy for display
+                document.getElementById('startTime').value = s.startTime;
+                document.getElementById('endTime').value = s.endTime;
+                document.getElementById('participants').value = s.participants || '';
+                document.getElementById('supervisor').value = s.supervisor || '';
+                document.getElementById('notes').value = s.notes || '';
+                
+                // Show status edit section in edit mode
+                document.getElementById('statusEditSection').classList.remove('hidden');
+                document.getElementById('statusOverride').value = s.statusOverride || 'auto';
+                
+                // Show auto status preview
+                const autoStatus = getAutoStatus(s.date, s.startTime, s.endTime);
+                document.getElementById('autoStatusPreview').textContent = getStatusTextIndo(autoStatus);
+                
+                // Update preview when date/time changes
+                updateStatusPreview();
+            }
+        }
+
+        // Update auto status preview when editing
+        function updateStatusPreview() {
+            const dateInput = document.getElementById('date').value;
+            const startTime = document.getElementById('startTime').value;
+            const endTime = document.getElementById('endTime').value;
+            
+            if (isValidDateDMY(dateInput) && isValidTime24(startTime) && isValidTime24(endTime)) {
+                const date = parseDateDMY(dateInput);
+                const autoStatus = getAutoStatus(date, startTime, endTime);
+                document.getElementById('autoStatusPreview').textContent = getStatusTextIndo(autoStatus);
+            }
+        }
+
+        function editRoom(id) {
+            const r = rooms.find(x => x.id === id);
+            if (r) {
+                document.getElementById('roomId').value = r.id;
+                document.getElementById('roomName').value = r.name;
+                document.getElementById('roomCapacity').value = r.capacity || '';
+                document.getElementById('roomSubmitBtn').innerHTML = `
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                    Update
+                `;
+                document.getElementById('roomCancelBtn').classList.remove('hidden');
+                document.getElementById('roomName').focus();
+            }
+        }
+
+        function cancelEditRoom() {
+            document.getElementById('roomForm').reset();
+            document.getElementById('roomId').value = '';
+            document.getElementById('roomSubmitBtn').innerHTML = `
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                </svg>
+                Tambah
+            `;
+            document.getElementById('roomCancelBtn').classList.add('hidden');
+        }
+
+        // Delete functions
+        function deleteSchedule(id) {
+            deleteId = id;
+            document.getElementById('deleteModal').classList.remove('hidden');
+            document.getElementById('deleteModal').classList.add('flex');
+        }
+
+        function closeDeleteModal() {
+            document.getElementById('deleteModal').classList.add('hidden');
+            document.getElementById('deleteModal').classList.remove('flex');
+            deleteId = null;
+        }
+
+        function confirmDelete() {
+            if (deleteId) {
+                schedules = schedules.filter(s => s.id !== deleteId);
+                cloudDeleteSchedule(deleteId); // Sync to cloud
+                saveSchedules();
+                renderSchedules();
+                updateDeleteAllButton();
+                showToast('Jadwal berhasil dihapus', 'red');
+            }
+            closeDeleteModal();
+        }
+
+        function deleteRoom(id) {
+            deleteRoomId = id;
+            const room = rooms.find(r => r.id === id);
+            const count = schedules.filter(s => s.room === room.name).length;
+            document.getElementById('deleteRoomWarning').textContent = count > 0 
+                ? `Ruangan ini memiliki ${count} jadwal terkait. Yakin hapus?`
+                : 'Data ruangan yang dihapus tidak dapat dikembalikan';
+            document.getElementById('deleteRoomModal').classList.remove('hidden');
+            document.getElementById('deleteRoomModal').classList.add('flex');
+        }
+
+        function closeDeleteRoomModal() {
+            document.getElementById('deleteRoomModal').classList.add('hidden');
+            document.getElementById('deleteRoomModal').classList.remove('flex');
+            deleteRoomId = null;
+        }
+
+        function confirmDeleteRoom() {
+            if (deleteRoomId) {
+                const room = rooms.find(r => r.id === deleteRoomId);
+                
+                // Hapus ruangan dari daftar
+                rooms = rooms.filter(r => r.id !== deleteRoomId);
+                cloudDeleteRoom(deleteRoomId); // Sync to cloud
+                saveRooms();
+                
+                // Update dropdown dan tampilan
+                renderRooms();
+                updateRoomDropdowns(); // Sinkronkan dropdown
+                renderSchedules();
+                
+                showToast('Ruangan berhasil dihapus', 'red');
+            }
+            closeDeleteRoomModal();
+        }
+
+        // Toast
+        function showToast(message, color = 'green') {
+            const toast = document.getElementById('toast');
+            const content = document.getElementById('toastContent');
+            const msg = document.getElementById('toastMessage');
+            
+            msg.textContent = message;
+            content.className = `bg-${color === 'red' ? 'red' : 'green'}-500 text-white px-6 py-4 rounded-2xl shadow-2xl flex items-center gap-3`;
+            
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+            
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+                toast.classList.remove('translate-y-0', 'opacity-100');
+            }, 3000);
+        }
+
+        // Form handlers - with null checks
+        const scheduleFormEl = document.getElementById('scheduleForm');
+        if (scheduleFormEl) {
+            scheduleFormEl.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const dateInput = document.getElementById('date').value;
+            const startTimeInput = document.getElementById('startTime').value;
+            const endTimeInput = document.getElementById('endTime').value;
+            
+            // Validate date format
+            if (!isValidDateDMY(dateInput)) {
+                showToast('Format tanggal tidak valid! Gunakan dd/mm/yyyy', 'red');
+                return;
+            }
+            
+            // Validate time format
+            if (!isValidTime24(startTimeInput)) {
+                showToast('Format waktu mulai tidak valid! Gunakan HH:MM (00:00 - 23:59)', 'red');
+                return;
+            }
+            
+            if (!isValidTime24(endTimeInput)) {
+                showToast('Format waktu selesai tidak valid! Gunakan HH:MM (00:00 - 23:59)', 'red');
+                return;
+            }
+            
+            // Validate end time > start time
+            const startMins = parseInt(startTimeInput.split(':')[0]) * 60 + parseInt(startTimeInput.split(':')[1]);
+            const endMins = parseInt(endTimeInput.split(':')[0]) * 60 + parseInt(endTimeInput.split(':')[1]);
+            if (endMins <= startMins) {
+                showToast('Waktu selesai harus lebih besar dari waktu mulai!', 'red');
+                return;
+            }
+            
+            const id = document.getElementById('scheduleId').value;
+            const statusOverrideValue = document.getElementById('statusOverride').value;
+            
+            const data = {
+                semester: document.getElementById('semester').value,
+                academicYear: document.getElementById('academicYear').value,
+                subject: document.getElementById('subject').value,
+                className: document.getElementById('className').value,
+                room: document.getElementById('room').value,
+                date: parseDateDMY(dateInput), // Convert to yyyy-mm-dd for storage
+                startTime: formatTime24(startTimeInput), // Ensure HH:MM format
+                endTime: formatTime24(endTimeInput), // Ensure HH:MM format
+                participants: parseInt(document.getElementById('participants').value) || 0,
+                supervisor: document.getElementById('supervisor').value,
+                notes: document.getElementById('notes').value,
+                statusOverride: statusOverrideValue // Save status override (can be 'auto', 'upcoming', 'ongoing', 'completed')
+            };
+
+            if (id) {
+                const idx = schedules.findIndex(s => s.id === parseInt(id));
+                if (idx !== -1) {
+                    schedules[idx] = { ...schedules[idx], ...data };
+                    cloudUpdateSchedule(schedules[idx]); // Sync to cloud
+                    showToast('Jadwal berhasil diperbarui');
+                }
+            } else {
+                data.id = Date.now();
+                schedules.push(data);
+                cloudAddSchedule(data); // Sync to cloud
+                showToast('Jadwal berhasil ditambahkan');
+            }
+
+            saveSchedules();
+            renderSchedules();
+            updateDeleteAllButton();
+            closeModal();
+        });
+        }
+
+        const roomFormEl = document.getElementById('roomForm');
+        if (roomFormEl) {
+            roomFormEl.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const id = document.getElementById('roomId').value;
+            const name = document.getElementById('roomName').value.trim();
+            const capacity = parseInt(document.getElementById('roomCapacity').value) || null;
+            
+            // Validasi nama tidak boleh kosong
+            if (!name) {
+                showToast('Nama ruangan tidak boleh kosong!', 'red');
+                return;
+            }
+            
+            // Check duplicate - cek nama ruangan sudah ada atau belum
+            const duplicate = rooms.find(r => r.name.toLowerCase() === name.toLowerCase() && r.id !== parseInt(id));
+            if (duplicate) {
+                showToast('Nama ruangan sudah ada!', 'red');
+                return;
+            }
+
+            if (id) {
+                // Mode Edit - update ruangan yang sudah ada
+                const room = rooms.find(r => r.id === parseInt(id));
+                if (room) {
+                    const oldName = room.name;
+                    room.name = name;
+                    room.capacity = capacity;
+                    cloudUpdateRoom(room); // Sync to cloud
+                    
+                    // Sinkronkan nama ruangan di semua jadwal yang menggunakan ruangan ini
+                    if (oldName !== name) {
+                        schedules.forEach(s => { 
+                            if (s.room === oldName) {
+                                s.room = name;
+                                cloudUpdateSchedule(s); // Sync to cloud
+                            }
+                        });
+                        saveSchedules();
+                    }
+                    showToast('Ruangan berhasil diperbarui');
+                }
+            } else {
+                // Mode Tambah - buat ruangan baru
+                const newRoom = { id: Date.now(), name, capacity };
+                rooms.push(newRoom);
+                cloudAddRoom(newRoom); // Sync to cloud
+                showToast('Ruangan berhasil ditambahkan');
+            }
+
+            // Simpan dan refresh semua tampilan
+            saveRooms();
+            renderRooms();
+            renderSchedules();
+            updateRoomDropdowns(); // Pastikan dropdown selalu sinkron
+            cancelEditRoom();
+        });
+        }
+
+        // Filter listeners - with null checks
+        function initFilterListeners() {
+            const searchInput = document.getElementById('searchInput');
+            const filterSemester = document.getElementById('filterSemester');
+            const filterAcademicYear = document.getElementById('filterAcademicYear');
+            const filterStatus = document.getElementById('filterStatus');
+            const filterRoom = document.getElementById('filterRoom');
+            const filterDate = document.getElementById('filterDate');
+            
+            if (searchInput) searchInput.addEventListener('input', renderSchedules);
+            if (filterSemester) filterSemester.addEventListener('change', renderSchedules);
+            if (filterAcademicYear) filterAcademicYear.addEventListener('change', renderSchedules);
+            if (filterStatus) filterStatus.addEventListener('change', renderSchedules);
+            if (filterRoom) filterRoom.addEventListener('change', renderSchedules);
+            if (filterDate) filterDate.addEventListener('change', renderSchedules);
+        }
+        
+        // Initialize filter listeners
+        initFilterListeners();
+
+        // ================== DELETE ALL SCHEDULES FUNCTIONS ==================
+        
+        function openDeleteAllModal() {
+            document.getElementById('deleteAllModal').classList.remove('hidden');
+            document.getElementById('deleteAllModal').classList.add('flex');
+            document.getElementById('deleteAllCount').textContent = schedules.length;
+            document.getElementById('deleteAllConfirmInput').value = '';
+            document.getElementById('confirmDeleteAllBtn').disabled = true;
+        }
+
+        function closeDeleteAllModal() {
+            document.getElementById('deleteAllModal').classList.add('hidden');
+            document.getElementById('deleteAllModal').classList.remove('flex');
+            document.getElementById('deleteAllConfirmInput').value = '';
+        }
+
+        function confirmDeleteAll() {
+            const confirmInput = document.getElementById('deleteAllConfirmInput').value.trim().toUpperCase();
+            if (confirmInput !== 'HAPUS') {
+                showToast('Ketik "HAPUS" untuk mengkonfirmasi!', 'red');
+                return;
+            }
+            
+            const count = schedules.length;
+            schedules = [];
+            cloudDeleteAllSchedules(); // Sync to cloud
+            saveSchedules();
+            renderSchedules();
+            updateDeleteAllButton();
+            showToast(`${count} jadwal berhasil dihapus!`, 'red');
+            closeDeleteAllModal();
+        }
+
+        // Enable/disable confirm button based on input
+        const deleteAllConfirmInputEl = document.getElementById('deleteAllConfirmInput');
+        if (deleteAllConfirmInputEl) {
+            deleteAllConfirmInputEl.addEventListener('input', function() {
+                const value = this.value.trim().toUpperCase();
+                const confirmBtn = document.getElementById('confirmDeleteAllBtn');
+                if (confirmBtn) confirmBtn.disabled = value !== 'HAPUS';
+            });
+        }
+
+        // Show/hide delete all button based on schedules count
+        function updateDeleteAllButton() {
+            const btn = document.getElementById('deleteAllBtn');
+            if (schedules.length > 0) {
+                btn.classList.remove('hidden');
+            } else {
+                btn.classList.add('hidden');
+            }
+        }
+
+        // Close modals on backdrop click - with null checks
+        ['modal', 'roomModal', 'deleteModal', 'deleteRoomModal', 'importModal', 'deleteAllModal', 'exportModal'].forEach(id => {
+            const modalEl = document.getElementById(id);
+            if (modalEl) {
+                modalEl.addEventListener('click', function(e) {
+                    if (e.target === this) {
+                        this.classList.add('hidden');
+                        this.classList.remove('flex');
+                    }
+                });
+            }
+        });
+
+        // ================== EXPORT PDF FUNCTIONS ==================
+        
+        function openExportModal() {
+            if (schedules.length === 0) {
+                showToast('Tidak ada jadwal untuk di-export!', 'red');
+                return;
+            }
+            
+            document.getElementById('exportModal').classList.remove('hidden');
+            document.getElementById('exportModal').classList.add('flex');
+            
+            // Reset form
+            document.getElementById('reportTitle').value = 'Laporan Jadwal Ujian Lab CBT';
+            document.querySelectorAll('input[name="exportFilter"]')[0].checked = true;
+            document.getElementById('dateRangeSection').classList.add('hidden');
+            
+            // Update semester dropdown
+            document.getElementById('exportSemester').value = '';
+            
+            // Update academic year dropdown
+            const exportAcademicYear = document.getElementById('exportAcademicYear');
+            const yearsFromSchedules = [...new Set(schedules.map(s => s.academicYear).filter(y => y))];
+            const generatedYears = generateAcademicYears();
+            const allYears = [...new Set([...yearsFromSchedules, ...generatedYears])].sort().reverse();
+            
+            exportAcademicYear.innerHTML = '<option value="">Semua TA</option>';
+            allYears.forEach(year => {
+                exportAcademicYear.innerHTML += `<option value="${year}">${year}</option>`;
+            });
+            
+            // Update room dropdown
+            const exportRoom = document.getElementById('exportRoom');
+            exportRoom.innerHTML = '<option value="">Semua Ruangan</option>';
+            rooms.forEach(r => {
+                exportRoom.innerHTML += `<option value="${r.name}">${r.name}</option>`;
+            });
+            
+            // Update count
+            updateExportCount();
+        }
+
+        function closeExportModal() {
+            document.getElementById('exportModal').classList.add('hidden');
+            document.getElementById('exportModal').classList.remove('flex');
+        }
+
+        // Listen for filter changes - using event delegation
+        document.addEventListener('change', function(e) {
+            if (e.target.name === 'exportFilter') {
+                if (e.target.value === 'dateRange') {
+                    document.getElementById('dateRangeSection').classList.remove('hidden');
+                } else {
+                    document.getElementById('dateRangeSection').classList.add('hidden');
+                }
+                updateExportCount();
+            }
+            if (e.target.id === 'exportRoom' || e.target.id === 'exportDateFrom' || e.target.id === 'exportDateTo' || e.target.id === 'exportSemester' || e.target.id === 'exportAcademicYear') {
+                updateExportCount();
+            }
+        });
+
+        function getFilteredExportData() {
+            const filter = document.querySelector('input[name="exportFilter"]:checked').value;
+            const roomFilter = document.getElementById('exportRoom').value;
+            const semesterFilter = document.getElementById('exportSemester').value;
+            const academicYearFilter = document.getElementById('exportAcademicYear').value;
+            const dateFrom = document.getElementById('exportDateFrom').value;
+            const dateTo = document.getElementById('exportDateTo').value;
+            
+            let filtered = [...schedules];
+            
+            // Filter by status
+            if (filter === 'upcoming') {
+                filtered = filtered.filter(s => getStatus(s.date, s.startTime, s.endTime) === 'upcoming');
+            } else if (filter === 'ongoing') {
+                filtered = filtered.filter(s => getStatus(s.date, s.startTime, s.endTime) === 'ongoing');
+            } else if (filter === 'completed') {
+                filtered = filtered.filter(s => getStatus(s.date, s.startTime, s.endTime) === 'completed');
+            } else if (filter === 'dateRange' && dateFrom && dateTo) {
+                filtered = filtered.filter(s => s.date >= dateFrom && s.date <= dateTo);
+            }
+            
+            // Filter by semester
+            if (semesterFilter) {
+                filtered = filtered.filter(s => s.semester === semesterFilter);
+            }
+            
+            // Filter by academic year
+            if (academicYearFilter) {
+                filtered = filtered.filter(s => s.academicYear === academicYearFilter);
+            }
+            
+            // Filter by room
+            if (roomFilter) {
+                filtered = filtered.filter(s => s.room === roomFilter);
+            }
+            
+            // Sort by date and time
+            filtered.sort((a, b) => {
+                const dateA = new Date(`${a.date}T${a.startTime}`);
+                const dateB = new Date(`${b.date}T${b.startTime}`);
+                return dateA - dateB;
+            });
+            
+            return filtered;
+        }
+
+        function updateExportCount() {
+            const filtered = getFilteredExportData();
+            document.getElementById('exportCount').textContent = filtered.length;
+            document.getElementById('exportPdfBtn').disabled = filtered.length === 0;
+        }
+
+        function getStatusText(status) {
+            const texts = {
+                upcoming: 'Akan Datang',
+                ongoing: 'Berlangsung',
+                completed: 'Selesai'
+            };
+            return texts[status] || status;
+        }
+
+        function exportPDF() {
+            const { jsPDF } = window.jspdf;
+            const data = getFilteredExportData();
+            
+            if (data.length === 0) {
+                showToast('Tidak ada data untuk di-export!', 'red');
+                return;
+            }
+            
+            const title = document.getElementById('reportTitle').value || 'Laporan Jadwal Ujian Lab CBT';
+            const semesterFilter = document.getElementById('exportSemester').value;
+            const academicYearFilter = document.getElementById('exportAcademicYear').value;
+            
+            const now = new Date();
+            const generatedDate = now.toLocaleDateString('id-ID', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+            
+            // Create PDF (A4 Landscape)
+            const doc = new jsPDF('l', 'mm', 'a4');
+            const pageWidth = doc.internal.pageSize.getWidth();
+            const pageHeight = doc.internal.pageSize.getHeight();
+            
+            // Header background - taller to accommodate semester/TA info
+            doc.setFillColor(30, 64, 175); // Blue
+            doc.rect(0, 0, pageWidth, 42, 'F');
+            
+            // Title
+            doc.setTextColor(255, 255, 255);
+            doc.setFontSize(20);
+            doc.setFont('helvetica', 'bold');
+            doc.text(title, 14, 12);
+            
+            // Semester and Academic Year info - prominent display below title
+            let semesterAcademicText = '';
+            if (semesterFilter || academicYearFilter) {
+                const semesterEmoji = semesterFilter === 'Ganjil' ? '📘' : (semesterFilter === 'Genap' ? '📗' : '');
+                semesterAcademicText = '';
+                if (semesterFilter) semesterAcademicText += `Semester ${semesterFilter}`;
+                if (semesterFilter && academicYearFilter) semesterAcademicText += ' - ';
+                if (academicYearFilter) semesterAcademicText += `Tahun Ajaran ${academicYearFilter}`;
+            } else {
+                semesterAcademicText = 'Semua Semester & Tahun Ajaran';
+            }
+            
+            doc.setFontSize(12);
+            doc.setFont('helvetica', 'bold');
+            doc.text(semesterAcademicText, 14, 21);
+            
+            // Subtitle
+            doc.setFontSize(9);
+            doc.setFont('helvetica', 'normal');
+            doc.text('Sistem Manajemen Jadwal Ujian Berbasis Komputer', 14, 28);
+            
+            // Generated date
+            doc.setFontSize(8);
+            doc.text(`Dicetak: ${generatedDate}`, 14, 35);
+            
+            // Stats on header right
+            const upcoming = data.filter(s => getStatus(s.date, s.startTime, s.endTime) === 'upcoming').length;
+            const ongoing = data.filter(s => getStatus(s.date, s.startTime, s.endTime) === 'ongoing').length;
+            const completed = data.filter(s => getStatus(s.date, s.startTime, s.endTime) === 'completed').length;
+            
+            doc.setFontSize(9);
+            doc.text(`Total: ${data.length}  |  Akan Datang: ${upcoming}  |  Berlangsung: ${ongoing}  |  Selesai: ${completed}`, pageWidth - 14, 12, { align: 'right' });
+            
+            // Semester & TA info on right side too
+            if (semesterFilter || academicYearFilter) {
+                doc.setFontSize(10);
+                doc.setFont('helvetica', 'bold');
+                let rightSemesterText = '';
+                if (semesterFilter) rightSemesterText += `Sem. ${semesterFilter}`;
+                if (semesterFilter && academicYearFilter) rightSemesterText += ' | ';
+                if (academicYearFilter) rightSemesterText += `TA ${academicYearFilter}`;
+                doc.text(rightSemesterText, pageWidth - 14, 21, { align: 'right' });
+            }
+            
+            // Filter info
+            const filter = document.querySelector('input[name="exportFilter"]:checked').value;
+            const roomFilter = document.getElementById('exportRoom').value;
+            let filterText = 'Filter: ';
+            if (filter === 'all') filterText += 'Semua Jadwal';
+            else if (filter === 'upcoming') filterText += 'Akan Datang';
+            else if (filter === 'ongoing') filterText += 'Berlangsung';
+            else if (filter === 'completed') filterText += 'Selesai';
+            else if (filter === 'dateRange') {
+                const from = document.getElementById('exportDateFrom').value;
+                const to = document.getElementById('exportDateTo').value;
+                filterText += `${formatDateDMY(from)} - ${formatDateDMY(to)}`;
+            }
+            if (roomFilter) filterText += ` | Ruangan: ${roomFilter}`;
+            
+            doc.setFontSize(8);
+            doc.setFont('helvetica', 'normal');
+            doc.text(filterText, pageWidth - 14, 28, { align: 'right' });
+            
+            // Prepare table data
+            const tableData = data.map((s, idx) => {
+                const status = getStatus(s.date, s.startTime, s.endTime);
+                return [
+                    idx + 1,
+                    s.subject,
+                    s.className,
+                    s.room,
+                    formatDateDMY(s.date),
+                    `${s.startTime} - ${s.endTime}`,
+                    s.participants || '-',
+                    s.supervisor || '-',
+                    getStatusText(status)
+                ];
+            });
+            
+            // Create table
+            doc.autoTable({
+                startY: 48,
+                head: [['No', 'Mata Kuliah/Blok/Ujian', 'Jurusan/Unit', 'Ruangan', 'Tanggal', 'Waktu', 'Peserta', 'Pengawas', 'Status']],
+                body: tableData,
+                theme: 'grid',
+                headStyles: {
+                    fillColor: [30, 64, 175],
+                    textColor: [255, 255, 255],
+                    fontStyle: 'bold',
+                    fontSize: 9,
+                    halign: 'center',
+                    valign: 'middle',
+                    cellPadding: 3
+                },
+                bodyStyles: {
+                    fontSize: 8,
+                    cellPadding: 2.5,
+                    valign: 'middle'
+                },
+                columnStyles: {
+                    0: { halign: 'center', cellWidth: 10 },
+                    1: { cellWidth: 50 },
+                    2: { cellWidth: 35 },
+                    3: { cellWidth: 25, halign: 'center' },
+                    4: { cellWidth: 28, halign: 'center' },
+                    5: { cellWidth: 28, halign: 'center' },
+                    6: { cellWidth: 18, halign: 'center' },
+                    7: { cellWidth: 40 },
+                    8: { cellWidth: 25, halign: 'center' }
+                },
+                alternateRowStyles: {
+                    fillColor: [248, 250, 252]
+                },
+                didParseCell: function(data) {
+                    // Color status column
+                    if (data.column.index === 8 && data.section === 'body') {
+                        const status = data.cell.raw;
+                        if (status === 'Akan Datang') {
+                            data.cell.styles.textColor = [180, 83, 9]; // Amber
+                            data.cell.styles.fontStyle = 'bold';
+                        } else if (status === 'Berlangsung') {
+                            data.cell.styles.textColor = [22, 163, 74]; // Green
+                            data.cell.styles.fontStyle = 'bold';
+                        } else if (status === 'Selesai') {
+                            data.cell.styles.textColor = [100, 116, 139]; // Slate
+                        }
+                    }
+                },
+                margin: { left: 14, right: 14 },
+                didDrawPage: function(data) {
+                    // Footer on each page
+                    const pageCount = doc.internal.getNumberOfPages();
+                    doc.setFontSize(8);
+                    doc.setTextColor(100, 116, 139);
+                    doc.text(`Halaman ${data.pageNumber} dari ${pageCount}`, pageWidth / 2, pageHeight - 10, { align: 'center' });
+                    doc.text('Lab CBT Scheduler - Sistem Manajemen Jadwal Ujian', 14, pageHeight - 10);
+                    doc.text(generatedDate, pageWidth - 14, pageHeight - 10, { align: 'right' });
+                    
+                    // Add header on subsequent pages
+                    if (data.pageNumber > 1) {
+                        doc.setFillColor(30, 64, 175);
+                        doc.rect(0, 0, pageWidth, 20, 'F');
+                        doc.setTextColor(255, 255, 255);
+                        doc.setFontSize(12);
+                        doc.setFont('helvetica', 'bold');
+                        doc.text(title + ' (lanjutan)', 14, 8);
+                        
+                        // Add semester & TA info on subsequent pages
+                        let pageHeaderInfo = '';
+                        if (semesterFilter) pageHeaderInfo += `Sem. ${semesterFilter}`;
+                        if (semesterFilter && academicYearFilter) pageHeaderInfo += ' | ';
+                        if (academicYearFilter) pageHeaderInfo += `TA ${academicYearFilter}`;
+                        if (pageHeaderInfo) {
+                            doc.setFontSize(9);
+                            doc.text(pageHeaderInfo, 14, 15);
+                        }
+                        
+                        doc.setFontSize(9);
+                        doc.setFont('helvetica', 'normal');
+                        doc.text(`Halaman ${data.pageNumber}`, pageWidth - 14, 10, { align: 'right' });
+                    }
+                }
+            });
+            
+            // Summary section after table
+            const finalY = doc.lastAutoTable.finalY + 10;
+            
+            if (finalY < pageHeight - 50) {
+                doc.setFillColor(248, 250, 252);
+                doc.roundedRect(14, finalY, pageWidth - 28, 35, 3, 3, 'F');
+                
+                doc.setTextColor(51, 65, 85);
+                doc.setFontSize(10);
+                doc.setFont('helvetica', 'bold');
+                doc.text('Ringkasan:', 20, finalY + 8);
+                
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(9);
+                
+                // Semester & Academic Year summary
+                let semesterSummary = 'Semester: ';
+                if (semesterFilter) {
+                    semesterSummary += semesterFilter;
+                } else {
+                    const semesterCounts = { Ganjil: 0, Genap: 0, other: 0 };
+                    data.forEach(s => {
+                        if (s.semester === 'Ganjil') semesterCounts.Ganjil++;
+                        else if (s.semester === 'Genap') semesterCounts.Genap++;
+                        else semesterCounts.other++;
+                    });
+                    const parts = [];
+                    if (semesterCounts.Ganjil > 0) parts.push(`Ganjil: ${semesterCounts.Ganjil}`);
+                    if (semesterCounts.Genap > 0) parts.push(`Genap: ${semesterCounts.Genap}`);
+                    semesterSummary += parts.join(', ') || 'Semua';
+                }
+                
+                let taSummary = 'Tahun Ajaran: ';
+                if (academicYearFilter) {
+                    taSummary += academicYearFilter;
+                } else {
+                    const taCounts = {};
+                    data.forEach(s => {
+                        if (s.academicYear) taCounts[s.academicYear] = (taCounts[s.academicYear] || 0) + 1;
+                    });
+                    const taList = Object.entries(taCounts).map(([ta, count]) => `${ta}: ${count}`);
+                    taSummary += taList.join(', ') || 'Semua';
+                }
+                
+                doc.text(semesterSummary, 20, finalY + 15);
+                doc.text(taSummary, 120, finalY + 15);
+                
+                doc.text(`Total Jadwal: ${data.length}`, 20, finalY + 22);
+                doc.text(`Akan Datang: ${upcoming}`, 70, finalY + 22);
+                doc.text(`Berlangsung: ${ongoing}`, 120, finalY + 22);
+                doc.text(`Selesai: ${completed}`, 170, finalY + 22);
+                
+                // Room summary
+                const roomSummary = {};
+                data.forEach(s => {
+                    roomSummary[s.room] = (roomSummary[s.room] || 0) + 1;
+                });
+                const roomText = Object.entries(roomSummary).map(([room, count]) => `${room}: ${count}`).join('  |  ');
+                doc.text(`Ruangan: ${roomText}`, 20, finalY + 29);
+            }
+            
+            // Generate filename
+            const dateStr = now.toISOString().split('T')[0];
+            const fileName = `Jadwal_Ujian_CBT_${dateStr}.pdf`;
+            
+            // Save PDF
+            doc.save(fileName);
+            
+            showToast(`Laporan PDF berhasil di-download! (${data.length} jadwal)`);
+            closeExportModal();
+        }
+
+        // ================== IMPORT EXCEL FUNCTIONS ==================
+        let importedData = [];
+
+        function openImportModal() {
+            document.getElementById('importModal').classList.remove('hidden');
+            document.getElementById('importModal').classList.add('flex');
+            clearFile();
+        }
+
+        function closeImportModal() {
+            document.getElementById('importModal').classList.add('hidden');
+            document.getElementById('importModal').classList.remove('flex');
+            clearFile();
+        }
+
+        function clearFile() {
+            document.getElementById('excelFile').value = '';
+            document.getElementById('fileInfo').classList.add('hidden');
+            document.getElementById('previewSection').classList.add('hidden');
+            document.getElementById('importBtn').disabled = true;
+            importedData = [];
+        }
+
+        // Download Template Excel
+        function downloadTemplate() {
+            // Template data dengan contoh (format dd/mm/yyyy) - disesuaikan dengan isi tabel jadwal
+            const templateData = [
+                {
+                    'Semester': 'Ganjil',
+                    'Tahun Ajaran': '2024/2025',
+                    'Mata Kuliah/Blok/Ujian': 'Blok Kardiovaskular',
+                    'Jurusan/Unit': 'Kedokteran',
+                    'Ruangan': 'Lab CBT 1',
+                    'Tanggal (DD/MM/YYYY)': '20/01/2025',
+                    'Waktu Mulai (HH:MM)': '08:00',
+                    'Waktu Selesai (HH:MM)': '10:00',
+                    'Jumlah Peserta': 40,
+                    'Pengawas': 'Dr. Ahmad',
+                    'Catatan': 'Bawa alat tulis'
+                },
+                {
+                    'Semester': 'Ganjil',
+                    'Tahun Ajaran': '2024/2025',
+                    'Mata Kuliah/Blok/Ujian': 'UAS Farmakologi',
+                    'Jurusan/Unit': 'Farmasi',
+                    'Ruangan': 'Lab CBT 2',
+                    'Tanggal (DD/MM/YYYY)': '21/01/2025',
+                    'Waktu Mulai (HH:MM)': '10:00',
+                    'Waktu Selesai (HH:MM)': '12:00',
+                    'Jumlah Peserta': 35,
+                    'Pengawas': 'apt. Sari, M.Farm',
+                    'Catatan': ''
+                },
+                {
+                    'Semester': 'Genap',
+                    'Tahun Ajaran': '2024/2025',
+                    'Mata Kuliah/Blok/Ujian': 'UTS Keperawatan Dasar',
+                    'Jurusan/Unit': 'Keperawatan',
+                    'Ruangan': 'Lab CBT 3',
+                    'Tanggal (DD/MM/YYYY)': '22/01/2025',
+                    'Waktu Mulai (HH:MM)': '13:00',
+                    'Waktu Selesai (HH:MM)': '15:00',
+                    'Jumlah Peserta': 36,
+                    'Pengawas': 'Ns. Budi, S.Kep',
+                    'Catatan': 'Sesi 2'
+                }
+            ];
+
+            // Buat worksheet
+            const ws = XLSX.utils.json_to_sheet(templateData);
+            
+            // Set column widths - disesuaikan dengan kolom baru
+            ws['!cols'] = [
+                { wch: 12 }, // Semester
+                { wch: 15 }, // Tahun Ajaran
+                { wch: 30 }, // Mata Kuliah
+                { wch: 20 }, // Jurusan
+                { wch: 15 }, // Ruangan
+                { wch: 18 }, // Tanggal
+                { wch: 18 }, // Waktu Mulai
+                { wch: 18 }, // Waktu Selesai
+                { wch: 15 }, // Jumlah Peserta
+                { wch: 25 }, // Pengawas
+                { wch: 25 }  // Catatan
+            ];
+
+            // Buat workbook
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Jadwal Ujian');
+
+            // Download
+            XLSX.writeFile(wb, 'Template_Jadwal_Ujian_CBT.xlsx');
+            showToast('Template berhasil didownload');
+        }
+
+        // Handle file selection
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            // Validate file type
+            const validTypes = ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel'];
+            if (!validTypes.includes(file.type) && !file.name.match(/\.(xlsx|xls)$/i)) {
+                showToast('Format file tidak valid! Gunakan .xlsx atau .xls', 'red');
+                return;
+            }
+
+            // Show file info
+            document.getElementById('fileInfo').classList.remove('hidden');
+            document.getElementById('fileName').textContent = file.name;
+            document.getElementById('fileSize').textContent = formatFileSize(file.size);
+
+            // Read file
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    
+                    // Get first sheet
+                    const sheetName = workbook.SheetNames[0];
+                    const sheet = workbook.Sheets[sheetName];
+                    
+                    // Convert to JSON
+                    const jsonData = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+                    
+                    if (jsonData.length === 0) {
+                        showToast('File Excel kosong!', 'red');
+                        clearFile();
+                        return;
+                    }
+
+                    // Parse and validate data
+                    importedData = parseExcelData(jsonData);
+                    
+                    if (importedData.length === 0) {
+                        showToast('Tidak ada data valid dalam file!', 'red');
+                        clearFile();
+                        return;
+                    }
+
+                    // Show preview
+                    showPreview(importedData);
+                    document.getElementById('importBtn').disabled = false;
+                    
+                } catch (error) {
+                    console.error('Error reading file:', error);
+                    showToast('Gagal membaca file Excel!', 'red');
+                    clearFile();
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        // Parse Excel data to schedule format
+        function parseExcelData(data) {
+            const parsed = [];
+            
+            data.forEach((row, index) => {
+                // Get values with flexible column names
+                // Semester dan Tahun Ajaran
+                const semester = row['Semester'] || row['semester'] || '';
+                const academicYear = row['Tahun Ajaran'] || row['TA'] || row['tahun_ajaran'] || row['Academic Year'] || '';
+                
+                const subject = row['Mata Kuliah/Blok/Ujian'] || row['Mata Kuliah'] || row['Subject'] || row['mata_kuliah'] || '';
+                const className = row['Jurusan/Unit'] || row['Jurusan'] || row['Unit'] || row['jurusan'] || '';
+                const room = row['Ruangan'] || row['Room'] || row['ruangan'] || '';
+                const dateStr = row['Tanggal (DD/MM/YYYY)'] || row['Tanggal (YYYY-MM-DD)'] || row['Tanggal'] || row['Date'] || row['tanggal'] || '';
+                const startTime = row['Waktu Mulai (HH:MM)'] || row['Waktu Mulai'] || row['Start Time'] || row['waktu_mulai'] || '';
+                const endTime = row['Waktu Selesai (HH:MM)'] || row['Waktu Selesai'] || row['End Time'] || row['waktu_selesai'] || '';
+                const participants = row['Jumlah Peserta'] || row['Peserta'] || row['participants'] || 0;
+                const supervisor = row['Pengawas'] || row['Supervisor'] || row['pengawas'] || '';
+                const notes = row['Catatan'] || row['Notes'] || row['catatan'] || '';
+
+                // Validate required fields
+                if (!subject || !className || !room || !dateStr || !startTime || !endTime) {
+                    console.log(`Row ${index + 1} skipped: missing required fields`);
+                    return;
+                }
+
+                // Parse date - support multiple formats
+                let date = '';
+                if (typeof dateStr === 'number') {
+                    // Excel serial date - more accurate conversion
+                    // Excel uses 1900 date system (1 = Jan 1, 1900)
+                    // JavaScript uses Unix epoch (Jan 1, 1970)
+                    // Need to adjust for the Excel bug (Feb 29, 1900 doesn't exist)
+                    const excelEpoch = new Date(1899, 11, 30); // Dec 30, 1899
+                    const msPerDay = 24 * 60 * 60 * 1000;
+                    const dateObj = new Date(excelEpoch.getTime() + dateStr * msPerDay);
+                    
+                    const year = dateObj.getFullYear();
+                    const month = String(dateObj.getMonth() + 1).padStart(2, '0');
+                    const day = String(dateObj.getDate()).padStart(2, '0');
+                    date = `${year}-${month}-${day}`;
+                    
+                    console.log(`Row ${index + 1}: Excel serial ${dateStr} -> ${date}`);
+                } else if (typeof dateStr === 'string') {
+                    const trimmedDate = dateStr.trim();
+                    const parts = trimmedDate.split(/[\/\-]/);
+                    
+                    if (parts.length === 3) {
+                        // Check if first part is year (YYYY-MM-DD) or day (DD/MM/YYYY)
+                        if (parts[0].length === 4) {
+                            // YYYY-MM-DD format
+                            date = `${parts[0]}-${parts[1].padStart(2, '0')}-${parts[2].padStart(2, '0')}`;
+                        } else {
+                            // DD/MM/YYYY format (default for this app)
+                            date = `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+                        }
+                    } else {
+                        // Try standard date parsing
+                        const parsedDate = new Date(trimmedDate);
+                        if (!isNaN(parsedDate.getTime())) {
+                            date = parsedDate.toISOString().split('T')[0];
+                        }
+                    }
+                }
+
+                if (!date) {
+                    console.log(`Row ${index + 1} skipped: invalid date format: ${dateStr}`);
+                    return;
+                }
+
+                // Format time - ensure HH:MM format for proper status calculation
+                const formatTimeImport = (t) => {
+                    if (typeof t === 'number') {
+                        // Excel time is fraction of 24 hours (0.5 = 12:00, 0.75 = 18:00)
+                        const totalMinutes = Math.round(t * 24 * 60);
+                        const hours = Math.floor(totalMinutes / 60) % 24; // Ensure hours is 0-23
+                        const mins = totalMinutes % 60;
+                        return `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+                    }
+                    const str = String(t).trim();
+                    if (str.includes(':')) {
+                        const parts = str.split(':');
+                        const h = parseInt(parts[0], 10) || 0;
+                        const m = parseInt(parts[1], 10) || 0;
+                        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+                    }
+                    // Try to parse as number string (e.g., "800" -> "08:00")
+                    if (/^\d{3,4}$/.test(str)) {
+                        const padded = str.padStart(4, '0');
+                        return `${padded.slice(0, 2)}:${padded.slice(2, 4)}`;
+                    }
+                    // Try as simple number (e.g., "8" -> "08:00")
+                    if (/^\d{1,2}$/.test(str)) {
+                        const h = parseInt(str, 10);
+                        return `${String(h).padStart(2, '0')}:00`;
+                    }
+                    return '00:00';
+                };
+
+                const formattedStartTime = formatTimeImport(startTime);
+                const formattedEndTime = formatTimeImport(endTime);
+
+                // Verify the parsed data
+                console.log(`Row ${index + 1} parsed:`, {
+                    subject,
+                    date,
+                    startTime: formattedStartTime,
+                    endTime: formattedEndTime,
+                    originalDate: dateStr,
+                    originalStart: startTime,
+                    originalEnd: endTime
+                });
+
+                // Calculate and log the status immediately
+                const previewStatus = getAutoStatus(date, formattedStartTime, formattedEndTime);
+                console.log(`Row ${index + 1} status: ${previewStatus}`);
+
+                parsed.push({
+                    id: Date.now() + index,
+                    semester: String(semester).trim(),
+                    academicYear: String(academicYear).trim(),
+                    subject: String(subject).trim(),
+                    className: String(className).trim(),
+                    room: String(room).trim(),
+                    date: date,
+                    startTime: formattedStartTime,
+                    endTime: formattedEndTime,
+                    participants: parseInt(participants) || 0,
+                    supervisor: String(supervisor).trim(),
+                    notes: String(notes).trim(),
+                    statusOverride: 'auto' // Always use auto status for imported data
+                });
+            });
+
+            return parsed;
+        }
+
+        // Show preview of imported data
+        function showPreview(data) {
+            document.getElementById('previewSection').classList.remove('hidden');
+            document.getElementById('previewCount').textContent = data.length;
+            
+            const tbody = document.getElementById('previewBody');
+            const previewData = data.slice(0, 5); // Show first 5
+            
+            // Get status badge for preview
+            const getPreviewStatusBadge = (status) => {
+                const badges = {
+                    upcoming: '<span class="inline-flex items-center gap-1 px-2 py-1 bg-amber-100 text-amber-700 rounded-full text-xs font-medium">⏳ Akan Datang</span>',
+                    ongoing: '<span class="inline-flex items-center gap-1 px-2 py-1 bg-green-100 text-green-700 rounded-full text-xs font-medium">🟢 Berlangsung</span>',
+                    completed: '<span class="inline-flex items-center gap-1 px-2 py-1 bg-slate-100 text-slate-600 rounded-full text-xs font-medium">✓ Selesai</span>'
+                };
+                return badges[status] || `<span class="text-xs text-slate-500">${status}</span>`;
+            };
+            
+            // Log current time for reference
+            console.log('Preview - Current time:', new Date().toLocaleString('id-ID'));
+            
+            tbody.innerHTML = previewData.map(s => {
+                // Calculate status using the auto status function directly
+                const status = getAutoStatus(s.date, s.startTime, s.endTime);
+                console.log(`Preview: ${s.subject} -> ${s.date} ${s.startTime}-${s.endTime} = ${status}`);
+                
+                // Format semester dengan emoji
+                const semesterDisplay = s.semester === 'Ganjil' ? '📘 Ganjil' : (s.semester === 'Genap' ? '📗 Genap' : (s.semester || '-'));
+                
+                return `
+                    <tr>
+                        <td class="px-3 py-2 text-slate-600 text-xs">${semesterDisplay}</td>
+                        <td class="px-3 py-2 text-slate-600 text-xs">${s.academicYear || '-'}</td>
+                        <td class="px-3 py-2 text-slate-800">${s.subject}</td>
+                        <td class="px-3 py-2 text-slate-600">${s.className}</td>
+                        <td class="px-3 py-2 text-slate-600">${s.room}</td>
+                        <td class="px-3 py-2 text-slate-600">${formatDateDMY(s.date)}</td>
+                        <td class="px-3 py-2 text-slate-600">${s.startTime} - ${s.endTime}</td>
+                        <td class="px-3 py-2">${getPreviewStatusBadge(status)}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            if (data.length > 5) {
+                tbody.innerHTML += `
+                    <tr>
+                        <td colspan="8" class="px-3 py-2 text-center text-slate-400 italic">
+                            ... dan ${data.length - 5} jadwal lainnya
+                        </td>
+                    </tr>
+                `;
+            }
+        }
+
+        // Import data to schedules
+        function importData() {
+            if (importedData.length === 0) {
+                showToast('Tidak ada data untuk diimport!', 'red');
+                return;
+            }
+
+            // Check rooms - add new rooms if needed
+            const existingRoomNames = rooms.map(r => r.name.toLowerCase());
+            const newRooms = [];
+            
+            importedData.forEach(s => {
+                if (!existingRoomNames.includes(s.room.toLowerCase()) && 
+                    !newRooms.find(r => r.name.toLowerCase() === s.room.toLowerCase())) {
+                    newRooms.push({
+                        id: Date.now() + Math.random(),
+                        name: s.room,
+                        capacity: null
+                    });
+                }
+            });
+
+            if (newRooms.length > 0) {
+                rooms = [...rooms, ...newRooms];
+                saveRooms();
+            }
+
+            // Generate unique IDs for imported data to avoid conflicts
+            const baseTime = Date.now();
+            const dataWithUniqueIds = importedData.map((item, index) => {
+                // Ensure all required fields are properly formatted
+                const cleanData = {
+                    ...item,
+                    id: baseTime + index + Math.floor(Math.random() * 10000),
+                    // Semester dan Tahun Ajaran
+                    semester: item.semester || '',
+                    academicYear: item.academicYear || '',
+                    // Ensure date is in yyyy-mm-dd format
+                    date: item.date,
+                    // Ensure times are in HH:MM format
+                    startTime: formatTime24(item.startTime),
+                    endTime: formatTime24(item.endTime),
+                    // Set status to auto for fresh calculation
+                    statusOverride: 'auto'
+                };
+                
+                return cleanData;
+            });
+
+            // Add schedules
+            schedules = [...schedules, ...dataWithUniqueIds];
+            saveSchedules();
+            
+            // Log imported data with calculated status for verification
+            console.log('=== IMPORTED SCHEDULES STATUS ===');
+            console.log('Current time:', new Date().toLocaleString('id-ID'));
+            dataWithUniqueIds.forEach(s => {
+                const autoStatus = getAutoStatus(s.date, s.startTime, s.endTime);
+                const finalStatus = getStatus(s.date, s.startTime, s.endTime, s.statusOverride);
+                console.log(`📅 ${s.subject}`);
+                console.log(`   Date: ${s.date}, Time: ${s.startTime}-${s.endTime}`);
+                console.log(`   Auto Status: ${autoStatus}, Final Status: ${finalStatus}`);
+            });
+            console.log('=================================');
+            
+            // Force complete UI refresh
+            renderRooms();
+            populateFilterAcademicYear();
+            
+            // Clear and re-render schedules to force status recalculation
+            const container = document.getElementById('scheduleList');
+            container.innerHTML = '';
+            
+            // Small delay to ensure DOM is updated before re-render
+            setTimeout(() => {
+                renderSchedules();
+                updateStats();
+                updateRoomDropdowns();
+                updateDeleteAllButton();
+            }, 50);
+            
+            // Sync imported data to cloud
+            cloudImportSchedules(dataWithUniqueIds);
+            
+            showToast(`${importedData.length} jadwal berhasil diimport!`);
+            closeImportModal();
+        }
+
+        // Format file size
+        function formatFileSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+        }
+
+        // Drag and drop handlers - with null checks
+        const dropZone = document.getElementById('dropZone');
+        
+        if (dropZone) {
+            dropZone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                dropZone.classList.add('border-emerald-500', 'bg-emerald-50');
+            });
+
+            dropZone.addEventListener('dragleave', (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('border-emerald-500', 'bg-emerald-50');
+            });
+
+            dropZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('border-emerald-500', 'bg-emerald-50');
+                
+                const file = e.dataTransfer.files[0];
+                if (file) {
+                    const excelFileInput = document.getElementById('excelFile');
+                    if (excelFileInput) excelFileInput.files = e.dataTransfer.files;
+                    handleFileSelect({ target: { files: [file] } });
+                }
+            });
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            // Initialize all components
+            renderRooms();
+            populateFilterAcademicYear();
+            renderSchedules();
+            updateDeleteAllButton();
+            populateAcademicYears();
+            
+            // Initialize cloud sync if configured
+            if (isCloudConfigured()) {
+                initCloudSync();
+            }
+            
+            console.log('App initialized successfully!');
+        });
+        
+        // Fallback initialization if DOMContentLoaded already fired
+        if (document.readyState === 'complete' || document.readyState === 'interactive') {
+            renderRooms();
+            populateFilterAcademicYear();
+            renderSchedules();
+            updateDeleteAllButton();
+        }
+        
+        // Auto refresh status every 10 seconds for real-time updates
+        setInterval(() => {
+            renderSchedules();
+            // console.log('Status updated at:', new Date().toLocaleTimeString());
+        }, 10000);
+        
+        // Also update stats every second to keep them fresh
+        setInterval(updateStats, 1000);
+    </script>
+</body>
+</html>
