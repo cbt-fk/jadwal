@@ -49,7 +49,7 @@
                     </div>
                     <div>
                         <h1 class="text-2xl md:text-3xl font-extrabold tracking-tight">Lab CBT Scheduler</h1>
-                        <p class="text-blue-200 text-sm">Sistem Manajemen Jadwal Ujian Berbasis Komputer</p>
+                        <p class="text-blue-200 text-sm">Fakultas Kedokteran - Universitas Muhammadiyah Malang</p>
                     </div>
                 </div>
                 <div class="flex flex-wrap items-center justify-center gap-3">
@@ -60,6 +60,13 @@
                     <div class="bg-white/10 backdrop-blur-sm px-4 py-2 rounded-xl text-center hidden md:block">
                         <p class="text-xs text-blue-200">Waktu</p>
                         <p id="currentTime" class="font-semibold text-sm"></p>
+                    </div>
+                    <div id="syncStatusIndicator" class="bg-white/10 backdrop-blur-sm px-4 py-2 rounded-xl text-center hidden">
+                        <p class="text-xs text-blue-200">Status Sync</p>
+                        <p id="syncStatusText" class="font-semibold text-sm flex items-center gap-1">
+                            <span id="syncStatusDot" class="w-2 h-2 rounded-full bg-gray-400"></span>
+                            <span id="syncStatusLabel">Offline</span>
+                        </p>
                     </div>
                     <button onclick="refreshStatus()" class="bg-white/20 hover:bg-white/30 backdrop-blur-sm text-white px-3 py-2.5 rounded-xl font-semibold transition flex items-center gap-2" title="Refresh Status">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -774,6 +781,9 @@
         const USE_CLOUD = true; // Set true jika ingin menggunakan Google Drive sebagai database
         
         let isSyncing = false;
+        let lastSyncTime = null;
+        let autoSyncInterval = null;
+        const AUTO_SYNC_INTERVAL = 30000; // 30 seconds
         
         // Data initialization
         let schedules = JSON.parse(localStorage.getItem('cbtSchedules')) || [];
@@ -791,6 +801,54 @@
         // Check if cloud is configured
         function isCloudConfigured() {
             return USE_CLOUD && SCRIPT_URL && SCRIPT_URL.length > 0;
+        }
+        
+        // Update sync status UI
+        function updateSyncStatusUI(status, message = '') {
+            const indicator = document.getElementById('syncStatusIndicator');
+            const dot = document.getElementById('syncStatusDot');
+            const label = document.getElementById('syncStatusLabel');
+            
+            if (!indicator || !dot || !label) return;
+            
+            // Show indicator only if cloud is configured
+            if (isCloudConfigured()) {
+                indicator.classList.remove('hidden');
+            } else {
+                indicator.classList.add('hidden');
+                return;
+            }
+            
+            switch (status) {
+                case 'syncing':
+                    dot.className = 'w-2 h-2 rounded-full bg-yellow-400 animate-pulse';
+                    label.textContent = 'Syncing...';
+                    break;
+                case 'connected':
+                    dot.className = 'w-2 h-2 rounded-full bg-green-400';
+                    label.textContent = message || 'Tersinkron';
+                    break;
+                case 'error':
+                    dot.className = 'w-2 h-2 rounded-full bg-red-400';
+                    label.textContent = message || 'Error';
+                    break;
+                case 'offline':
+                default:
+                    dot.className = 'w-2 h-2 rounded-full bg-gray-400';
+                    label.textContent = 'Offline';
+                    break;
+            }
+        }
+        
+        // Format last sync time
+        function getLastSyncTimeText() {
+            if (!lastSyncTime) return 'Belum sync';
+            const now = new Date();
+            const diff = Math.floor((now - lastSyncTime) / 1000);
+            if (diff < 10) return 'Baru saja';
+            if (diff < 60) return `${diff} detik lalu`;
+            if (diff < 3600) return `${Math.floor(diff / 60)} menit lalu`;
+            return lastSyncTime.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
         }
         
         // Show sync status indicator
@@ -858,19 +916,21 @@
         }
         
         // Sync with Google Drive
-        async function syncWithCloud() {
+        async function syncWithCloud(silent = false) {
             if (!isCloudConfigured()) {
-                showToast('Cloud belum dikonfigurasi! Lihat README.md', 'red');
+                if (!silent) showToast('Cloud belum dikonfigurasi! Lihat README.md', 'red');
+                updateSyncStatusUI('offline');
                 return;
             }
             
             if (isSyncing) {
-                showToast('Sedang sinkronisasi...', 'red');
+                if (!silent) showToast('Sedang sinkronisasi...', 'red');
                 return;
             }
             
             setSyncStatus(true);
-            showToast('Menyinkronkan data...');
+            updateSyncStatusUI('syncing');
+            if (!silent) showToast('Menyinkronkan data...');
             
             try {
                 // Fetch latest data from cloud
@@ -900,17 +960,21 @@
                         populateFilterAcademicYear();
                         updateDeleteAllButton();
                         
-                        showToast(`Data berhasil diambil dari cloud! (${schedules.length} jadwal, ${rooms.length} ruangan)`);
+                        lastSyncTime = new Date();
+                        updateSyncStatusUI('connected', getLastSyncTimeText());
+                        if (!silent) showToast(`Data berhasil diambil dari cloud! (${schedules.length} jadwal, ${rooms.length} ruangan)`);
                     } else {
                         // Cloud is empty, push local data
                         console.log('Cloud is empty, pushing local data...');
                         const pushResult = await pushToCloud();
                         console.log('Push result:', pushResult);
                         
+                        lastSyncTime = new Date();
+                        updateSyncStatusUI('connected', getLastSyncTimeText());
                         if (pushResult && pushResult.success) {
-                            showToast(`Data lokal berhasil di-upload ke cloud! (${schedules.length} jadwal, ${rooms.length} ruangan)`);
+                            if (!silent) showToast(`Data lokal berhasil di-upload ke cloud! (${schedules.length} jadwal, ${rooms.length} ruangan)`);
                         } else {
-                            showToast('Data lokal di-upload ke cloud');
+                            if (!silent) showToast('Data lokal di-upload ke cloud');
                         }
                     }
                 } else {
@@ -920,18 +984,58 @@
                     console.log('Push result:', pushResult);
                     
                     if (pushResult && pushResult.success) {
-                        showToast(`Data lokal berhasil di-upload! (${schedules.length} jadwal, ${rooms.length} ruangan)`);
+                        lastSyncTime = new Date();
+                        updateSyncStatusUI('connected', getLastSyncTimeText());
+                        if (!silent) showToast(`Data lokal berhasil di-upload! (${schedules.length} jadwal, ${rooms.length} ruangan)`);
                     } else {
-                        showToast('Mencoba upload data lokal ke cloud...', 'red');
+                        updateSyncStatusUI('error', 'Gagal sync');
+                        if (!silent) showToast('Mencoba upload data lokal ke cloud...', 'red');
                     }
                 }
             } catch (error) {
                 console.error('Sync error:', error);
-                showToast('Gagal sinkronisasi. Cek koneksi & konfigurasi.', 'red');
+                updateSyncStatusUI('error', 'Error');
+                if (!silent) showToast('Gagal sinkronisasi. Cek koneksi & konfigurasi.', 'red');
             } finally {
                 setSyncStatus(false);
             }
         }
+        
+        // Start auto-sync
+        function startAutoSync() {
+            if (!isCloudConfigured()) return;
+            
+            // Clear existing interval
+            if (autoSyncInterval) {
+                clearInterval(autoSyncInterval);
+            }
+            
+            // Initial sync
+            syncWithCloud(true);
+            
+            // Set up periodic sync
+            autoSyncInterval = setInterval(() => {
+                console.log('Auto-sync triggered at:', new Date().toLocaleTimeString());
+                syncWithCloud(true);
+            }, AUTO_SYNC_INTERVAL);
+            
+            console.log(`Auto-sync enabled: every ${AUTO_SYNC_INTERVAL / 1000} seconds`);
+        }
+        
+        // Stop auto-sync
+        function stopAutoSync() {
+            if (autoSyncInterval) {
+                clearInterval(autoSyncInterval);
+                autoSyncInterval = null;
+            }
+        }
+        
+        // Update last sync time display periodically
+        setInterval(() => {
+            if (lastSyncTime && isCloudConfigured()) {
+                updateSyncStatusUI('connected', getLastSyncTimeText());
+            }
+        }, 10000);
         
         // Push all local data to cloud
         async function pushToCloud() {
@@ -949,54 +1053,112 @@
             return result;
         }
         
-        // Cloud CRUD operations
+        // Cloud CRUD operations with auto-sync indicator
         async function cloudAddSchedule(schedule) {
             if (!isCloudConfigured()) return;
-            await postToCloud({ action: 'addSchedule', schedule });
+            updateSyncStatusUI('syncing');
+            const result = await postToCloud({ action: 'addSchedule', schedule });
+            if (result && result.success) {
+                lastSyncTime = new Date();
+                updateSyncStatusUI('connected', getLastSyncTimeText());
+            } else {
+                updateSyncStatusUI('error', 'Sync error');
+            }
         }
         
         async function cloudUpdateSchedule(schedule) {
             if (!isCloudConfigured()) return;
-            await postToCloud({ action: 'updateSchedule', schedule });
+            updateSyncStatusUI('syncing');
+            const result = await postToCloud({ action: 'updateSchedule', schedule });
+            if (result && result.success) {
+                lastSyncTime = new Date();
+                updateSyncStatusUI('connected', getLastSyncTimeText());
+            } else {
+                updateSyncStatusUI('error', 'Sync error');
+            }
         }
         
         async function cloudDeleteSchedule(id) {
             if (!isCloudConfigured()) return;
-            await postToCloud({ action: 'deleteSchedule', id });
+            updateSyncStatusUI('syncing');
+            const result = await postToCloud({ action: 'deleteSchedule', id });
+            if (result && result.success) {
+                lastSyncTime = new Date();
+                updateSyncStatusUI('connected', getLastSyncTimeText());
+            } else {
+                updateSyncStatusUI('error', 'Sync error');
+            }
         }
         
         async function cloudDeleteAllSchedules() {
             if (!isCloudConfigured()) return;
-            await postToCloud({ action: 'deleteAllSchedules' });
+            updateSyncStatusUI('syncing');
+            const result = await postToCloud({ action: 'deleteAllSchedules' });
+            if (result && result.success) {
+                lastSyncTime = new Date();
+                updateSyncStatusUI('connected', getLastSyncTimeText());
+            } else {
+                updateSyncStatusUI('error', 'Sync error');
+            }
         }
         
         async function cloudImportSchedules(schedulesData) {
             if (!isCloudConfigured()) return;
-            await postToCloud({ action: 'importSchedules', schedules: schedulesData });
+            updateSyncStatusUI('syncing');
+            const result = await postToCloud({ action: 'importSchedules', schedules: schedulesData });
+            if (result && result.success) {
+                lastSyncTime = new Date();
+                updateSyncStatusUI('connected', getLastSyncTimeText());
+            } else {
+                updateSyncStatusUI('error', 'Sync error');
+            }
         }
         
         async function cloudAddRoom(room) {
             if (!isCloudConfigured()) return;
-            await postToCloud({ action: 'addRoom', room });
+            updateSyncStatusUI('syncing');
+            const result = await postToCloud({ action: 'addRoom', room });
+            if (result && result.success) {
+                lastSyncTime = new Date();
+                updateSyncStatusUI('connected', getLastSyncTimeText());
+            } else {
+                updateSyncStatusUI('error', 'Sync error');
+            }
         }
         
         async function cloudUpdateRoom(room) {
             if (!isCloudConfigured()) return;
-            await postToCloud({ action: 'updateRoom', room });
+            updateSyncStatusUI('syncing');
+            const result = await postToCloud({ action: 'updateRoom', room });
+            if (result && result.success) {
+                lastSyncTime = new Date();
+                updateSyncStatusUI('connected', getLastSyncTimeText());
+            } else {
+                updateSyncStatusUI('error', 'Sync error');
+            }
         }
         
         async function cloudDeleteRoom(id) {
             if (!isCloudConfigured()) return;
-            await postToCloud({ action: 'deleteRoom', id });
+            updateSyncStatusUI('syncing');
+            const result = await postToCloud({ action: 'deleteRoom', id });
+            if (result && result.success) {
+                lastSyncTime = new Date();
+                updateSyncStatusUI('connected', getLastSyncTimeText());
+            } else {
+                updateSyncStatusUI('error', 'Sync error');
+            }
         }
         
         // Auto-sync on page load if cloud is configured
         async function initCloudSync() {
             if (isCloudConfigured()) {
-                console.log('Cloud mode enabled. Syncing...');
-                await syncWithCloud();
+                console.log('Cloud mode enabled. Starting auto-sync...');
+                updateSyncStatusUI('syncing');
+                startAutoSync();
             } else {
                 console.log('Offline mode. Using localStorage.');
+                updateSyncStatusUI('offline');
             }
         }
 
@@ -2254,7 +2416,7 @@
             // Subtitle
             doc.setFontSize(9);
             doc.setFont('helvetica', 'normal');
-            doc.text('Sistem Manajemen Jadwal Ujian Berbasis Komputer', 14, 28);
+            doc.text('Fakultas Kedokteran - Universitas Muhammadiyah Malang', 14, 28);
             
             // Generated date
             doc.setFontSize(8);
@@ -2370,7 +2532,7 @@
                     doc.setFontSize(8);
                     doc.setTextColor(100, 116, 139);
                     doc.text(`Halaman ${data.pageNumber} dari ${pageCount}`, pageWidth / 2, pageHeight - 10, { align: 'center' });
-                    doc.text('Lab CBT Scheduler - Sistem Manajemen Jadwal Ujian', 14, pageHeight - 10);
+                    doc.text('Lab CBT Scheduler - FK UMM', 14, pageHeight - 10);
                     doc.text(generatedDate, pageWidth - 14, pageHeight - 10, { align: 'right' });
                     
                     // Add header on subsequent pages
